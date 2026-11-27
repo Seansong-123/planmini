@@ -1,0 +1,414 @@
+{
+  "format": "planmini",
+  "formatVersion": 1,
+  "exportedAt": "2026-11-27T21:06:12.025Z",
+  "project": {
+    "schemaVersion": 1,
+    "id": "p_sample_official",
+    "name": "官网改版项目",
+    "startDate": "2026-01-05",
+    "calendar": {
+      "workdays": [1, 2, 3, 4, 5],
+      "holidays": [],
+      "hoursPerDay": 8
+    },
+    "tasks": [
+      {
+        "id": "s1",
+        "parentId": null,
+        "order": 0,
+        "name": "项目启动",
+        "type": "task",
+        "duration": 0,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "",
+        "notes": ""
+      },
+      {
+        "id": "s1-t1",
+        "parentId": "s1",
+        "order": 0,
+        "name": "项目立项",
+        "type": "task",
+        "duration": 3,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 100,
+        "owner": "张三",
+        "notes": ""
+      },
+      {
+        "id": "s1-t2",
+        "parentId": "s1",
+        "order": 1,
+        "name": "启动会",
+        "type": "task",
+        "duration": 1,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 100,
+        "owner": "张三",
+        "notes": ""
+      },
+      {
+        "id": "s2",
+        "parentId": null,
+        "order": 1,
+        "name": "需求与设计",
+        "type": "task",
+        "duration": 0,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "",
+        "notes": ""
+      },
+      {
+        "id": "s2-t1",
+        "parentId": "s2",
+        "order": 0,
+        "name": "用户访谈",
+        "type": "task",
+        "duration": 5,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 80,
+        "owner": "李四",
+        "notes": ""
+      },
+      {
+        "id": "s2-t2",
+        "parentId": "s2",
+        "order": 1,
+        "name": "需求规格",
+        "type": "task",
+        "duration": 4,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 40,
+        "owner": "李四",
+        "notes": ""
+      },
+      {
+        "id": "s2-t3",
+        "parentId": "s2",
+        "order": 2,
+        "name": "UI 设计",
+        "type": "task",
+        "duration": 6,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 20,
+        "owner": "王五",
+        "notes": ""
+      },
+      {
+        "id": "s3",
+        "parentId": null,
+        "order": 2,
+        "name": "开发",
+        "type": "task",
+        "duration": 0,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "",
+        "notes": ""
+      },
+      {
+        "id": "s3-t1",
+        "parentId": "s3",
+        "order": 0,
+        "name": "前端开发",
+        "type": "task",
+        "duration": 10,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "赵六",
+        "notes": ""
+      },
+      {
+        "id": "s3-t2",
+        "parentId": "s3",
+        "order": 1,
+        "name": "后端开发",
+        "type": "task",
+        "duration": 12,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "钱七",
+        "notes": ""
+      },
+      {
+        "id": "s3-t3",
+        "parentId": "s3",
+        "order": 2,
+        "name": "接口联调",
+        "type": "task",
+        "duration": 5,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "赵六",
+        "notes": ""
+      },
+      {
+        "id": "s4",
+        "parentId": null,
+        "order": 3,
+        "name": "测试与上线",
+        "type": "task",
+        "duration": 0,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "",
+        "notes": ""
+      },
+      {
+        "id": "s4-t1",
+        "parentId": "s4",
+        "order": 0,
+        "name": "功能测试",
+        "type": "task",
+        "duration": 5,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "孙八",
+        "notes": ""
+      },
+      {
+        "id": "s4-t2",
+        "parentId": "s4",
+        "order": 1,
+        "name": "性能测试",
+        "type": "task",
+        "duration": 3,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "孙八",
+        "notes": ""
+      },
+      {
+        "id": "s4-t3",
+        "parentId": "s4",
+        "order": 2,
+        "name": "缺陷修复",
+        "type": "task",
+        "duration": 4,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "赵六",
+        "notes": ""
+      },
+      {
+        "id": "s4-t4",
+        "parentId": "s4",
+        "order": 3,
+        "name": "上线评审",
+        "type": "task",
+        "duration": 1,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "张三",
+        "notes": ""
+      },
+      {
+        "id": "s4-t5",
+        "parentId": "s4",
+        "order": 4,
+        "name": "上线",
+        "type": "milestone",
+        "duration": 0,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "张三",
+        "notes": ""
+      },
+      {
+        "id": "s5",
+        "parentId": null,
+        "order": 4,
+        "name": "培训与移交",
+        "type": "task",
+        "duration": 0,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "",
+        "notes": ""
+      },
+      {
+        "id": "s5-t1",
+        "parentId": "s5",
+        "order": 0,
+        "name": "用户手册",
+        "type": "task",
+        "duration": 4,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "李四",
+        "notes": ""
+      },
+      {
+        "id": "s5-t2",
+        "parentId": "s5",
+        "order": 1,
+        "name": "用户培训",
+        "type": "task",
+        "duration": 2,
+        "constraint": {
+          "type": "ASAP"
+        },
+        "progress": 0,
+        "owner": "李四",
+        "notes": ""
+      }
+    ],
+    "dependencies": [
+      {
+        "id": "d01",
+        "predecessorId": "s1-t1",
+        "successorId": "s1-t2",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d02",
+        "predecessorId": "s1-t2",
+        "successorId": "s2-t1",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d03",
+        "predecessorId": "s2-t1",
+        "successorId": "s2-t2",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d04",
+        "predecessorId": "s2-t2",
+        "successorId": "s2-t3",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d05",
+        "predecessorId": "s2-t3",
+        "successorId": "s3-t1",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d06",
+        "predecessorId": "s2-t3",
+        "successorId": "s3-t2",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d07",
+        "predecessorId": "s3-t1",
+        "successorId": "s3-t3",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d08",
+        "predecessorId": "s3-t2",
+        "successorId": "s3-t3",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d09",
+        "predecessorId": "s3-t3",
+        "successorId": "s4-t1",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d10",
+        "predecessorId": "s4-t1",
+        "successorId": "s4-t2",
+        "type": "SS",
+        "lag": 2
+      },
+      {
+        "id": "d11",
+        "predecessorId": "s4-t1",
+        "successorId": "s4-t3",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d12",
+        "predecessorId": "s4-t2",
+        "successorId": "s4-t4",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d13",
+        "predecessorId": "s4-t3",
+        "successorId": "s4-t4",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d14",
+        "predecessorId": "s4-t4",
+        "successorId": "s4-t5",
+        "type": "FS",
+        "lag": 0
+      },
+      {
+        "id": "d15",
+        "predecessorId": "s3-t3",
+        "successorId": "s5-t1",
+        "type": "SS",
+        "lag": 3
+      },
+      {
+        "id": "d16",
+        "predecessorId": "s5-t1",
+        "successorId": "s5-t2",
+        "type": "FS",
+        "lag": 0
+      }
+    ],
+    "createdAt": "2026-11-28T00:00:00.000Z",
+    "updatedAt": "2026-11-28T00:00:00.000Z"
+  }
+}

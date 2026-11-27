@@ -49,7 +49,9 @@ export interface VerifyExcelReport {
 const checks: Check[] = [];
 
 function record(name: string, ok: boolean, detail = ''): void {
-  checks.push({ name, ok, detail: ok ? undefined : detail });
+  const check: Check = { name, ok };
+  if (!ok) check.detail = detail;
+  checks.push(check);
 }
 
 function formatUtcDate(date: Date): string {
@@ -277,7 +279,7 @@ async function runDateAsTextMode(): Promise<void> {
     const cell = ws.getRow(row).getCell(column);
     record(
       `dateAsText r${row}c${column} 文本日期 = ${expected}`,
-      cell.value === expected && !(cell.value instanceof Date),
+      cell.value === expected && typeof cell.value === 'string',
       `实际 ${JSON.stringify(cell.value)}`,
     );
   }

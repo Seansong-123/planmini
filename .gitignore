@@ -10,5 +10,12 @@ coverage
 .DS_Store
 *.local
 
+# seed browser profile (M7-1, 本地种子数据)
+.local
+
+# playwright artifacts (M7-2)
+test-results
+playwright-report
+
 # reports keep tracked; only temp files ignored
 docs/reports/*.tmp

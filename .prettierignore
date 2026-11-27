@@ -5,3 +5,5 @@ pnpm-lock.yaml
 docs
 *.md
 *.txt
+test-results
+playwright-report
