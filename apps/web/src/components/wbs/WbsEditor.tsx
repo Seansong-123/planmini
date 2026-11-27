@@ -1,12 +1,14 @@
 /**
- * WBS 编辑工作区：工具栏 + 树表 + 删除确认弹窗 + 操作提示（主文档 2.3.2）。
- * 删除有子任务的任务时二次确认「将同时删除 N 个子任务」并级联删除。
+ * WBS 编辑工作区（主文档 2.3.2 / 2.7 / 12.4 M3-4）。
+ * 工具栏 + 树表 + 删除二次确认 + 操作提示 + 空项目三步引导 + 键盘快捷键。
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { useWbsStructure } from '../../hooks/useWbsStructure';
 import { Dialog } from '../common/Dialog';
+import { EmptyProjectGuide } from './EmptyProjectGuide';
 import { WbsTable } from './WbsTable';
 import { WbsToolbar } from './WbsToolbar';
 
@@ -18,16 +20,33 @@ export function WbsEditor() {
   const clearNotice = useUiStore((state) => state.clearNotice);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const tasks = projectTasks ?? [];
   const confirmTask = confirmDeleteId
-    ? (projectTasks ?? []).find((task) => task.id === confirmDeleteId)
+    ? tasks.find((task) => task.id === confirmDeleteId)
     : undefined;
   const childCount = confirmTask
-    ? (projectTasks ?? []).filter((task) => task.parentId === confirmTask.id).length
+    ? tasks.filter((task) => task.parentId === confirmTask.id).length
     : 0;
+
+  const handleRequestDelete = useCallback(
+    (taskId: string): void => {
+      const hasChildren = tasks.some((task) => task.parentId === taskId);
+      if (hasChildren) {
+        setConfirmDeleteId(taskId); // 二次确认（主文档 2.3.3 / D-09）
+      } else {
+        structure.deleteTask(taskId);
+      }
+    },
+    [structure, tasks],
+  );
+
+  const isModalOpen = useCallback(() => confirmDeleteId !== null, [confirmDeleteId]);
+
+  useKeyboardShortcuts(structure, { onRequestDelete: handleRequestDelete, isModalOpen });
 
   return (
     <div className="flex min-w-0 flex-1 flex-col" data-testid="wbs-editor">
-      <WbsToolbar structure={structure} onRequestDelete={setConfirmDeleteId} />
+      <WbsToolbar structure={structure} onRequestDelete={handleRequestDelete} />
       {notice ? (
         <div
           className="flex items-center justify-between bg-amber-50 px-4 py-1.5 text-xs text-amber-700"
@@ -39,9 +58,15 @@ export function WbsEditor() {
           </button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <WbsTable />
-      </div>
+      {tasks.length === 0 ? (
+        <EmptyProjectGuide
+          onAddFirstTask={() => structure.addTaskAfter(null)}
+        />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <WbsTable />
+        </div>
+      )}
       <Dialog
         open={confirmTask !== undefined}
         title="删除任务"

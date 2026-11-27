@@ -298,12 +298,12 @@ describe('WbsEditor 工具栏与删除确认弹窗', () => {
     expect(useProjectStore.getState().project?.tasks).toHaveLength(0);
   });
 
-  it('删除叶子任务直接确认文案无子任务数', async () => {
+  it('删除叶子任务无二次确认直接删除（主文档 2.3.2）', async () => {
     await setupEditor({ tasks: [{ id: 'a', name: '任务一' }] });
     fireEvent.click(screen.getByTestId('wbs-row-1'));
     fireEvent.click(screen.getByTestId('toolbar-delete'));
-    expect(screen.getByTestId('delete-confirm-text').textContent).toBe('确定删除「任务一」吗？');
-    fireEvent.click(screen.getByTestId('delete-confirm'));
+    // 叶子任务无子任务，直接删除不弹确认
+    expect(screen.queryByTestId('delete-confirm-text')).toBeNull();
     expect(useProjectStore.getState().project?.tasks).toHaveLength(0);
   });
 });

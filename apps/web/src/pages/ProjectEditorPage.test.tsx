@@ -40,15 +40,17 @@ async function createAndRenderEditor(name: string): Promise<string> {
 }
 
 describe('ProjectEditorPage', () => {
-  it('加载项目并显示顶部栏骨架与 WBS 表', async () => {
+  it('加载项目并显示顶部栏骨架；空项目显示三步引导', async () => {
     await createAndRenderEditor('编辑页项目');
     expect(await screen.findByTestId('topbar-project-name')).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByTestId('topbar-project-name').textContent).toBe('编辑页项目');
     });
-    // M3 起 WBS 树表替换占位文案；右侧为甘特占位面板
-    expect(screen.getByTestId('wbs-table')).toBeTruthy();
+    // 空项目：三步引导 + 工具栏；右侧为甘特占位面板，底部状态栏
+    expect(screen.getByTestId('empty-guide')).toBeTruthy();
+    expect(screen.getByTestId('wbs-toolbar')).toBeTruthy();
     expect(screen.getByTestId('gantt-placeholder')).toBeTruthy();
+    expect(screen.getByTestId('statusbar')).toBeTruthy();
     expect(screen.getByTestId('topbar-back')).toBeTruthy();
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');
     expect((screen.getByTestId('topbar-export-excel') as HTMLButtonElement).disabled).toBe(true);
@@ -74,7 +76,7 @@ describe('ProjectEditorPage', () => {
     resetProjectStoreForTests();
     renderEditor(id);
     // 等编辑页就绪（loadProject 完成后再修改，避免覆盖竞态）
-    await screen.findByTestId('wbs-table');
+    await screen.findByTestId('empty-guide');
     useProjectStore.getState().updateProject((draft) => {
       draft.name = '已改名项目';
     }, '改名');

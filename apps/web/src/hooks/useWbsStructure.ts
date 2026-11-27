@@ -57,6 +57,15 @@ function pickNeighborAfterDelete(
   return null;
 }
 
+/**
+ * 浅克隆任务对象：纯函数结果数组会复用上一状态中已被 Immer 冻结的对象，
+ * 直接赋入 draft 后再经 draft 修改会抛「object is not extensible」。
+ * 写入前逐个浅克隆，保证 draft 内对象可写。
+ */
+function toWritableDraft(tasks: Task[]): Task[] {
+  return tasks.map((task) => ({ ...task }));
+}
+
 function buildTask(type: TaskType): Task {
   return {
     id: newId(),
@@ -90,7 +99,7 @@ export function useWbsStructure(): WbsStructureApi {
       });
       const label = type === 'milestone' ? '新增里程碑' : '新增任务';
       state.updateProject((draft) => {
-        draft.tasks = tasks;
+        draft.tasks = toWritableDraft(tasks);
       }, label);
       state.selectTask(newTask.id);
       endEdit();
@@ -108,7 +117,7 @@ export function useWbsStructure(): WbsStructureApi {
       const newTask = buildTask('task');
       const tasks = insertChild(project.tasks, parentId, newTask);
       state.updateProject((draft) => {
-        draft.tasks = tasks;
+        draft.tasks = toWritableDraft(tasks);
         const parent = draft.tasks.find((task) => task.id === parentId);
         if (parent) parent.collapsed = false; // 自动展开
       }, '新增子任务');
@@ -129,7 +138,7 @@ export function useWbsStructure(): WbsStructureApi {
       const neighbor = pickNeighborAfterDelete(flat, taskId, removedIds);
       const pruned = removeSubtree(project.tasks, taskId);
       state.updateProject((draft) => {
-        draft.tasks = pruned.tasks;
+        draft.tasks = toWritableDraft(pruned.tasks);
         draft.dependencies = removeDependenciesFor(draft.dependencies, pruned.removedIds);
       }, '删除任务');
       state.selectTask(neighbor);
@@ -149,7 +158,7 @@ export function useWbsStructure(): WbsStructureApi {
         return false;
       }
       state.updateProject((draft) => {
-        draft.tasks = result.value;
+        draft.tasks = toWritableDraft(result.value);
       }, '降级任务');
       endEdit();
       return true;
@@ -168,7 +177,7 @@ export function useWbsStructure(): WbsStructureApi {
         return false;
       }
       state.updateProject((draft) => {
-        draft.tasks = result.value;
+        draft.tasks = toWritableDraft(result.value);
       }, '升级任务');
       endEdit();
       return true;
@@ -187,7 +196,7 @@ export function useWbsStructure(): WbsStructureApi {
         return false;
       }
       state.updateProject((draft) => {
-        draft.tasks = result.value;
+        draft.tasks = toWritableDraft(result.value);
       }, '移动任务');
       state.selectTask(sourceId);
       endEdit();
@@ -221,8 +230,8 @@ export function useWbsStructure(): WbsStructureApi {
       );
       if (!result) return false;
       state.updateProject((draft) => {
-        draft.tasks = result.tasks;
-        draft.dependencies = result.dependencies;
+        draft.tasks = toWritableDraft(result.tasks);
+        draft.dependencies = result.dependencies.map((dep) => ({ ...dep }));
       }, '粘贴任务');
       state.selectTask(result.pastedRootId);
       if (result.droppedDependencies > 0) {
