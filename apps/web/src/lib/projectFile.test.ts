@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import type { Dependency, Project, Task } from '@planmini/core';
+import {
+  buildProjectFile,
+  parseProjectFile,
+  ProjectFileError,
+  reassignProjectIds,
+  serializeProjectFile,
+} from './projectFile';
+
+function makeTask(id: string, name: string, parentId: string | null = null): Task {
+  return {
+    id,
+    parentId,
+    order: 0,
+    name,
+    type: 'task',
+    duration: 2,
+    constraint: { type: 'ASAP' },
+    progress: 0,
+    owner: '张三',
+    notes: '',
+  };
+}
+
+function makeProject(): Project {
+  const summary = makeTask('s1', '阶段一');
+  const child = makeTask('c1', '需求分析', 's1');
+  const leaf = makeTask('t1', '开发');
+  const deps: Dependency[] = [
+    { id: 'd1', predecessorId: 'c1', successorId: 't1', type: 'FS', lag: 1 },
+  ];
+  return {
+    schemaVersion: 1,
+    id: 'p_src',
+    name: '样例项目',
+    startDate: '2026-01-05',
+    calendar: { workdays: [1, 2, 3, 4, 5], holidays: ['2026-01-01'], hoursPerDay: 8 },
+    tasks: [summary, child, leaf],
+    dependencies: deps,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+  };
+}
+
+describe('projectFile', () => {
+  it('buildProjectFile 产出 format/formatVersion/exportedAt/project 结构', () => {
+    const file = buildProjectFile(makeProject());
+    expect(file.format).toBe('planmini');
+    expect(file.formatVersion).toBe(1);
+    expect(new Date(file.exportedAt).getTime()).not.toBeNaN();
+    expect(file.project.name).toBe('样例项目');
+  });
+
+  it('serialize → parse 往返保留内容并重分配全部 ID', () => {
+    const text = serializeProjectFile(makeProject());
+    const parsed = parseProjectFile(text);
+    expect(parsed.name).toBe('样例项目');
+    expect(parsed.id).not.toBe('p_src');
+    expect(parsed.tasks.map((t) => t.name)).toEqual(['阶段一', '需求分析', '开发']);
+    // 父子引用随 ID 重映射保持一致
+    const parent = parsed.tasks[0];
+    const child = parsed.tasks[1];
+    expect(child?.parentId).toBe(parent?.id);
+    expect(parent?.id).not.toBe('s1');
+    // 依赖引用重建为新 ID
+    const dep = parsed.dependencies[0];
+    expect(dep?.predecessorId).toBe(child?.id);
+    expect(dep?.successorId).toBe(parsed.tasks[2]?.id);
+    expect(dep?.type).toBe('FS');
+    expect(dep?.lag).toBe(1);
+    expect(parsed.calendar.holidays).toEqual(['2026-01-01']);
+  });
+
+  it('parse 拒绝非 JSON 文件', () => {
+    expect(() => parseProjectFile('not json{')).toThrowError(ProjectFileError);
+    try {
+      parseProjectFile('not json{');
+    } catch (error) {
+      expect((error as ProjectFileError).code).toBe('BAD_JSON');
+    }
+  });
+
+  it('parse 拒绝 format 不是 planmini 的文件', () => {
+    const bad = JSON.stringify({ format: 'other', formatVersion: 1, project: {} });
+    expect(() => parseProjectFile(bad)).toThrowError(ProjectFileError);
+  });
+
+  it('parse 拒绝 formatVersion > 1 的文件', () => {
+    const file = { ...buildProjectFile(makeProject()), formatVersion: 2 };
+    expect(() => parseProjectFile(JSON.stringify(file))).toThrowError(ProjectFileError);
+  });
+
+  it('parse 拒绝 schemaVersion ≠ 1 的项目', () => {
+    const file = buildProjectFile({ ...makeProject(), schemaVersion: 2 as unknown as 1 });
+    expect(() => parseProjectFile(JSON.stringify(file))).toThrowError(ProjectFileError);
+  });
+
+  it('parse 拒绝缺少 tasks 的项目并给出原因', () => {
+    const file = buildProjectFile(makeProject());
+    const broken = { ...file, project: { ...file.project, tasks: undefined } };
+    try {
+      parseProjectFile(JSON.stringify(broken));
+      expect.unreachable('应当抛出错误');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ProjectFileError);
+      expect((error as ProjectFileError).code).toBe('BAD_STRUCTURE');
+      expect((error as ProjectFileError).message).toContain('tasks');
+    }
+  });
+
+  it('parse 丢弃引用缺失任务的依赖', () => {
+    const project = makeProject();
+    project.dependencies.push({ id: 'd2', predecessorId: 'ghost', successorId: 't1', type: 'SS', lag: 0 });
+    const text = serializeProjectFile(project);
+    const parsed = parseProjectFile(text);
+    expect(parsed.dependencies).toHaveLength(1);
+  });
+
+  it('reassignProjectIds 对三层父子链重映射', () => {
+    const project = makeProject();
+    project.tasks.push(makeTask('g1', '孙任务', 'c1'));
+    const result = reassignProjectIds(project);
+    const byOldName = new Map(result.tasks.map((task) => [task.name, task]));
+    const grandchild = byOldName.get('孙任务');
+    const child = byOldName.get('需求分析');
+    expect(grandchild?.parentId).toBe(child?.id);
+    expect(grandchild?.id).not.toBe('g1');
+  });
+});
