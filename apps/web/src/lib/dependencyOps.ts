@@ -1,0 +1,68 @@
+/**
+ * 前置依赖写入校验（主文档 2.3.3）。
+ * 依赖不能指向自己 / 摘要任务；同一对任务只允许一条依赖；不能形成环。
+ * 解析结果映射为新的依赖集合（替换该任务全部前置依赖）。
+ */
+import type { Dependency } from '@planmini/core';
+import { findDependencyCycle, type ParsedPredecessor } from './predecessorText';
+
+export type DependencyValidationResult =
+  | { ok: true; dependencies: Dependency[] }
+  | { ok: false; error: string };
+
+export interface ApplyPredecessorsParams {
+  taskId: string;
+  parsed: ParsedPredecessor[];
+  /** 全量 WBS → taskId 映射（来自 schedule） */
+  wbsToId: Map<string, string>;
+  /** 摘要任务 ID 集合（来自 schedule.isSummary） */
+  summaryIds: Set<string>;
+  /** 项目当前全部依赖 */
+  existingDependencies: Dependency[];
+  /** 新依赖 ID 生成器 */
+  newId(): string;
+}
+
+export function applyPredecessors(params: ApplyPredecessorsParams): DependencyValidationResult {
+  const { taskId, parsed, wbsToId, summaryIds, existingDependencies, newId } = params;
+
+  const mapped: Dependency[] = [];
+  for (const item of parsed) {
+    const predecessorId = wbsToId.get(item.wbs);
+    if (predecessorId === undefined) {
+      return { ok: false, error: `找不到 WBS 编码 ${item.wbs}` };
+    }
+    if (predecessorId === taskId) {
+      return { ok: false, error: '依赖不能指向自己' };
+    }
+    if (summaryIds.has(predecessorId)) {
+      return { ok: false, error: '摘要任务不能设置依赖' };
+    }
+    mapped.push({
+      id: newId(),
+      predecessorId,
+      successorId: taskId,
+      type: item.type,
+      lag: item.lag,
+    });
+  }
+
+  // 其余任务的前置关系不变；本任务的前置依赖整体替换
+  const others = existingDependencies.filter((dep) => dep.successorId !== taskId);
+  const merged = [...others, ...mapped];
+
+  const pairSeen = new Set<string>();
+  for (const dep of merged) {
+    const key = `${dep.predecessorId}->${dep.successorId}`;
+    if (pairSeen.has(key)) {
+      return { ok: false, error: '已存在依赖，请编辑原依赖' };
+    }
+    pairSeen.add(key);
+  }
+
+  const cycle = findDependencyCycle(merged);
+  if (cycle) {
+    return { ok: false, error: `不能形成环：${cycle.join(' → ')}` };
+  }
+  return { ok: true, dependencies: merged };
+}

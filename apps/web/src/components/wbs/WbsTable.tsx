@@ -8,6 +8,8 @@ import { useMemo, useRef } from 'react';
 import type { Dependency } from '@planmini/core';
 import { computeVisibleRows } from '../../lib/wbsRows';
 import { useProjectStore } from '../../store/projectStore';
+import { useUiStore } from '../../store/uiStore';
+import { useWbsEditing } from '../../hooks/useWbsEditing';
 import { WbsRow } from './WbsRow';
 import { WBS_COLUMNS, WBS_HEADER_HEIGHT, WBS_ROW_HEIGHT, WBS_TABLE_MIN_WIDTH } from './wbsColumns';
 
@@ -22,6 +24,11 @@ export function WbsTable() {
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const selectTask = useProjectStore((state) => state.selectTask);
   const toggleCollapse = useProjectStore((state) => state.toggleCollapse);
+  const editingCell = useUiStore((state) => state.editingCell);
+  const beginEdit = useUiStore((state) => state.beginEdit);
+  const endEdit = useUiStore((state) => state.endEdit);
+  const showCritical = useUiStore((state) => state.showCritical);
+  const { commit } = useWbsEditing();
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const rows = useMemo(() => (schedule ? computeVisibleRows(schedule.tasks) : []), [schedule]);
@@ -71,7 +78,8 @@ export function WbsTable() {
                   selected={task.id === selectedTaskId}
                   dependencies={dependencies}
                   wbsByTaskId={wbsByTaskId}
-                  criticalVisible
+                  criticalVisible={showCritical}
+                  editingCell={editingCell}
                   style={{
                     position: 'absolute',
                     top: 0,
@@ -81,6 +89,9 @@ export function WbsTable() {
                   }}
                   onSelect={selectTask}
                   onToggleCollapse={toggleCollapse}
+                  onBeginEdit={beginEdit}
+                  onCommitEdit={commit}
+                  onEndEdit={endEdit}
                 />
               );
             })}

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { computeVisibleRows } from '../../lib/wbsRows';
 import { formatPredecessorText } from '../../lib/predecessorText';
 import type { ScheduledTask } from '@planmini/core';
@@ -8,23 +8,7 @@ import { resetProjectStoreForTests, useProjectStore } from '../../store/projectS
 import { seedAndLoad } from '../../test-helpers/projects';
 import { WbsTable } from './WbsTable';
 
-// jsdom 的 clientWidth/clientHeight 恒为 0，@tanstack/react-virtual 据此计算可视窗口；
-// 在本测试文件内模拟一个 1280x512 的视口（32px 行高 → 约 16 行 + overscan）
-const VIEWPORT = { width: 1280, height: 512 };
-beforeAll(() => {
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-    configurable: true,
-    get: () => VIEWPORT.width,
-  });
-  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
-    configurable: true,
-    get: () => VIEWPORT.height,
-  });
-});
-afterAll(() => {
-  delete (HTMLElement.prototype as unknown as { clientWidth?: unknown }).clientWidth;
-  delete (HTMLElement.prototype as unknown as { clientHeight?: unknown }).clientHeight;
-});
+// 视口模拟（clientWidth/Height）与 ResizeObserver 桩在 test-setup.ts 全局提供
 
 beforeEach(() => {
   resetProjectStoreForTests();
