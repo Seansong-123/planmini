@@ -8,7 +8,7 @@ import { projectRepository } from '../../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
 import { resetUiStoreForTests, useUiStore } from '../../store/uiStore';
 import { seedAndLoad, type SeedProjectSpec } from '../../test-helpers/projects';
-import { WbsTable } from '../wbs/WbsTable';
+import { WbsEditor } from '../wbs/WbsEditor';
 import { TaskDetailDrawer } from './TaskDetailDrawer';
 
 const SPEC: SeedProjectSpec = {
@@ -213,7 +213,7 @@ describe('WBS 行双击打开详情（M5-1）', () => {
     await seedAndLoad(SPEC);
     render(
       <>
-        <WbsTable />
+        <WbsEditor />
         <TaskDetailDrawer />
       </>,
     );
@@ -223,5 +223,63 @@ describe('WBS 行双击打开详情（M5-1）', () => {
       expect(useUiStore.getState().detailTaskId).toBe('t1');
     });
     expect(screen.getByTestId('task-detail-drawer')).toBeTruthy();
+  });
+});
+
+describe('约束编辑（M5-4）', () => {
+  it('切换 SNET 未选日期：提示错误且不写库；补日期后写入 SNET', async () => {
+    await seedAndLoad(SPEC);
+    render(<TaskDetailDrawer />);
+    openDetail('t1');
+    fireEvent.change(screen.getByTestId('detail-constraint-type'), {
+      target: { value: 'SNET' },
+    });
+    expect(screen.getByTestId('detail-constraint-error').textContent).toContain('日期');
+    expect(
+      useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.constraint.type,
+    ).toBe('ASAP');
+    fireEvent.change(screen.getByTestId('detail-constraint-date'), {
+      target: { value: '2026-01-20' },
+    });
+    const constraint = useProjectStore
+      .getState()
+      .project?.tasks.find((t) => t.id === 't1')?.constraint;
+    expect(constraint).toEqual({ type: 'SNET', date: '2026-01-20' });
+    expect(screen.queryByTestId('detail-constraint-error')).toBeNull();
+  });
+
+  it('SNET 切回 ASAP 清除日期', async () => {
+    await seedAndLoad({
+      startDate: '2026-01-05',
+      tasks: [
+        {
+          id: 't1',
+          name: '需求分析',
+          duration: 5,
+          constraint: { type: 'SNET', date: '2026-01-20' },
+        },
+      ],
+    });
+    render(<TaskDetailDrawer />);
+    openDetail('t1');
+    fireEvent.change(screen.getByTestId('detail-constraint-type'), { target: { value: 'ASAP' } });
+    expect(useProjectStore.getState().project?.tasks[0]?.constraint).toEqual({ type: 'ASAP' });
+  });
+});
+
+describe('M4 遗留：操作提示条改为覆盖层（M5-4）', () => {
+  it('wbs-notice 绝对定位不占布局流，父容器 relative', async () => {
+    await seedAndLoad({
+      startDate: '2026-01-05',
+      tasks: [{ id: 't1', name: '需求分析', duration: 5 }],
+    });
+    render(<WbsEditor />);
+    act(() => {
+      useUiStore.getState().showNotice('测试提示');
+    });
+    const notice = screen.getByTestId('wbs-notice');
+    expect(notice.className).toContain('absolute');
+    const container = notice.parentElement as HTMLElement;
+    expect(container.classList.contains('relative')).toBe(true);
   });
 });

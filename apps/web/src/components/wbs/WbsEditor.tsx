@@ -10,6 +10,7 @@ import { useUiStore } from '../../store/uiStore';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { useWbsStructure } from '../../hooks/useWbsStructure';
 import { Dialog } from '../common/Dialog';
+import { TOOLBAR_HEIGHT } from '../layout/layoutConstants';
 import { EmptyProjectGuide } from './EmptyProjectGuide';
 import { WbsTable } from './WbsTable';
 import { WbsToolbar } from './WbsToolbar';
@@ -55,11 +56,12 @@ export function WbsEditor({ scrollRef }: WbsEditorProps) {
   useKeyboardShortcuts(structure, { onRequestDelete: handleRequestDelete, isModalOpen });
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col" data-testid="wbs-editor">
+    <div className="relative flex min-w-0 flex-1 flex-col" data-testid="wbs-editor">
       <WbsToolbar structure={structure} onRequestDelete={handleRequestDelete} />
       {notice ? (
         <div
-          className="flex items-center justify-between bg-amber-50 px-4 py-1.5 text-xs text-amber-700"
+          className="absolute left-0 right-0 z-20 flex items-center justify-between bg-amber-50 px-4 py-1.5 text-xs text-amber-700 shadow-sm"
+          style={{ top: TOOLBAR_HEIGHT }}
           data-testid="wbs-notice"
         >
           <span>{notice}</span>

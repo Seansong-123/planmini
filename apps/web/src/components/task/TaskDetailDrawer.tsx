@@ -199,10 +199,13 @@ function BasicSection({ task, summary }: { task: ScheduledTask; summary: boolean
 function AdvancedSection({ task, summary }: { task: ScheduledTask; summary: boolean }) {
   const mutate = makeTaskMutator();
   const constraint = task.constraint;
-  const needsDate = constraintNeedsDate(constraint.type);
+  const [constraintError, setConstraintError] = useState<string | null>(null);
+  // 类型先选、日期后补：未带日期的类型选择先存草稿，选完日期一次性提交
+  const [draftType, setDraftType] = useState<string | null>(null);
+  const effectiveType = draftType ?? constraint.type;
+  const needsDate = constraintNeedsDate(effectiveType);
 
-  const changeConstraint = (type: string, date: string | undefined): void => {
-    if (constraintNeedsDate(type) && !date) return; // 日期缺失时不写库
+  const commitConstraint = (type: string, date: string | undefined): void => {
     mutate((draft) => {
       const target = draft.tasks.find((t) => t.id === task.id);
       if (!target) return;
@@ -212,6 +215,29 @@ function AdvancedSection({ task, summary }: { task: ScheduledTask; summary: bool
         target.constraint = { type: type as typeof target.constraint.type };
       }
     });
+  };
+
+  const changeConstraintType = (value: string): void => {
+    if (constraintNeedsDate(value) && !constraint.date) {
+      setDraftType(value);
+      setConstraintError('请先选择约束日期');
+      return; // 日期缺失时不写库
+    }
+    setDraftType(null);
+    setConstraintError(null);
+    commitConstraint(value, constraint.date);
+  };
+
+  const changeConstraintDate = (raw: string): void => {
+    const date = raw || undefined;
+    const type = draftType ?? constraint.type;
+    if (!date && constraintNeedsDate(type)) {
+      setConstraintError('请先选择约束日期');
+      return;
+    }
+    setDraftType(null);
+    setConstraintError(null);
+    commitConstraint(type, date);
   };
 
   return (
@@ -225,9 +251,9 @@ function AdvancedSection({ task, summary }: { task: ScheduledTask; summary: bool
           <select
             id="detail-constraint-type"
             className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400"
-            value={constraint.type}
+            value={effectiveType}
             disabled={summary}
-            onChange={(event) => changeConstraint(event.target.value, constraint.date)}
+            onChange={(event) => changeConstraintType(event.target.value)}
             data-testid="detail-constraint-type"
           >
             {Object.entries(CONSTRAINT_LABELS).map(([value, label]) => (
@@ -247,11 +273,16 @@ function AdvancedSection({ task, summary }: { task: ScheduledTask; summary: bool
             className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400"
             value={constraint.date ?? ''}
             disabled={summary || !needsDate}
-            onChange={(event) => changeConstraint(constraint.type, event.target.value || undefined)}
+            onChange={(event) => changeConstraintDate(event.target.value)}
             data-testid="detail-constraint-date"
           />
         </div>
       </div>
+      {constraintError ? (
+        <p className="text-xs text-red-600" data-testid="detail-constraint-error">
+          {constraintError}
+        </p>
+      ) : null}
       <div>
         <span className="block text-xs text-slate-500">WBS 路径</span>
         <span className="mt-1 block text-sm text-slate-700" data-testid="detail-wbs-path">
