@@ -67,7 +67,12 @@ interface Pixel {
 }
 
 /** 2x2 超采样绘制单像素（边缘平滑），返回 RGBA 四元组 */
-function drawPixel(size: number, x: number, y: number, maskable: boolean): [number, number, number, number] {
+function drawPixel(
+  size: number,
+  x: number,
+  y: number,
+  maskable: boolean,
+): [number, number, number, number] {
   let alpha = 0;
   let fgCount = 0;
   for (let sy = 0; sy < 2; sy += 1) {
