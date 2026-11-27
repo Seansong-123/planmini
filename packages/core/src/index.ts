@@ -33,6 +33,7 @@ export {
   startDateFromFinish,
   workingDayDifference,
 } from './calendar';
+export { schedule } from './schedule';
 export { buildTree, computeWbsCodes, flattenPreOrder, getDescendantIds } from './tree';
 export { validateProject } from './validation';
 export const CORE_VERSION = '0.1.0';
