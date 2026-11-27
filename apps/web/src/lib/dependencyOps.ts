@@ -65,3 +65,41 @@ export function applyPredecessors(params: ApplyPredecessorsParams): DependencyVa
   }
   return { ok: true, dependencies: merged };
 }
+
+export interface NewDependencyCandidate {
+  predecessorId: string;
+  successorId: string;
+}
+
+/**
+ * 单条新增依赖合法性（主文档 13.8 D-07/D-08 + 环）：
+ * 自依赖 / 摘要端点 / 重复依赖 / 成环。合法返回 null，非法返回原因。
+ * 供任务详情抽屉与甘特图拖拽建依赖共用。
+ */
+export function validateNewDependency(
+  existing: Dependency[],
+  candidate: NewDependencyCandidate,
+  summaryIds: Set<string>,
+): string | null {
+  if (candidate.predecessorId === candidate.successorId) {
+    return '依赖不能指向自己';
+  }
+  if (summaryIds.has(candidate.predecessorId) || summaryIds.has(candidate.successorId)) {
+    return '摘要任务不能设置依赖';
+  }
+  const duplicated = existing.some(
+    (dep) =>
+      dep.predecessorId === candidate.predecessorId && dep.successorId === candidate.successorId,
+  );
+  if (duplicated) {
+    return '已存在依赖，请编辑原依赖';
+  }
+  const cycle = findDependencyCycle([
+    ...existing,
+    { id: '__candidate__', ...candidate, type: 'FS', lag: 0 },
+  ]);
+  if (cycle) {
+    return `不能形成环：${cycle.join(' → ')}`;
+  }
+  return null;
+}

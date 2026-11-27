@@ -45,6 +45,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const selectTask = useProjectStore((state) => state.selectTask);
   const toggleCollapse = useProjectStore((state) => state.toggleCollapse);
+  const openTaskDetail = useUiStore((state) => state.openTaskDetail);
   const editingCell = useUiStore((state) => state.editingCell);
   const beginEdit = useUiStore((state) => state.beginEdit);
   const endEdit = useUiStore((state) => state.endEdit);
@@ -174,6 +175,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                   }}
                   onSelect={selectTask}
                   onToggleCollapse={toggleCollapse}
+                  onOpenDetail={openTaskDetail}
                   onBeginEdit={beginEdit}
                   onCommitEdit={commit}
                   onEndEdit={endEdit}

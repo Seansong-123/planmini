@@ -170,6 +170,7 @@ describe('GanttRow 行容器', () => {
         onSelect={(id) => {
           clicked = id;
         }}
+        onOpenDetail={() => undefined}
       />,
     );
     const row = screen.getByTestId('gantt-row-1');
@@ -184,6 +185,7 @@ describe('GanttRow 行容器', () => {
         criticalVisible={false}
         style={{ transform: 'translateY(0px)' }}
         onSelect={() => undefined}
+        onOpenDetail={() => undefined}
       />,
     );
     const selectedRow = screen.getByTestId('gantt-row-1') as HTMLElement;

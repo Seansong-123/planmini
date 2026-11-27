@@ -24,6 +24,7 @@ export function WbsEditor({ scrollRef }: WbsEditorProps) {
   const projectTasks = useProjectStore((state) => state.project?.tasks);
   const notice = useUiStore((state) => state.notice);
   const clearNotice = useUiStore((state) => state.clearNotice);
+  const detailOpen = useUiStore((state) => state.detailTaskId !== null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const tasks = projectTasks ?? [];
@@ -46,7 +47,10 @@ export function WbsEditor({ scrollRef }: WbsEditorProps) {
     [structure, tasks],
   );
 
-  const isModalOpen = useCallback(() => confirmDeleteId !== null, [confirmDeleteId]);
+  const isModalOpen = useCallback(
+    () => confirmDeleteId !== null || detailOpen,
+    [confirmDeleteId, detailOpen],
+  );
 
   useKeyboardShortcuts(structure, { onRequestDelete: handleRequestDelete, isModalOpen });
 

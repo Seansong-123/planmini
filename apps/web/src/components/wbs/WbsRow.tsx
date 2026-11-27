@@ -44,6 +44,8 @@ interface WbsRowProps {
   style?: CSSProperties;
   onSelect(taskId: string): void;
   onToggleCollapse(taskId: string): void;
+  /** 打开任务详情抽屉（双击只读单元格；M5-1） */
+  onOpenDetail(taskId: string): void;
   onBeginEdit(cell: EditingCell): void;
   /** 提交编辑值；返回错误信息（红框）或 null（成功关闭） */
   onCommitEdit(cell: EditingCell, raw: string): string | null;
@@ -120,6 +122,7 @@ export function WbsRow({
   style,
   onSelect,
   onToggleCollapse,
+  onOpenDetail,
   onBeginEdit,
   onCommitEdit,
   onEndEdit,
@@ -187,6 +190,7 @@ export function WbsRow({
       data-testid={`wbs-cell-critical-${task.wbs}`}
       className="flex items-center justify-center"
       style={{ width, flex: '0 0 auto' }}
+      onDoubleClick={() => onOpenDetail(task.id)}
     >
       {criticalVisible && task.isCritical ? (
         <span
@@ -212,7 +216,7 @@ export function WbsRow({
         onDoubleClick={
           editable && !isEditing
             ? () => onBeginEdit({ taskId: task.id, field: field as EditableField })
-            : undefined
+            : () => onOpenDetail(task.id)
         }
       >
         {isEditing ? (

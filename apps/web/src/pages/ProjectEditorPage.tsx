@@ -13,6 +13,7 @@ import { StatusBar } from '../components/layout/StatusBar';
 import { PanelDivider } from '../components/layout/PanelDivider';
 import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
 import { ImportWizard } from '../components/import/ImportWizard';
+import { TaskDetailDrawer } from '../components/task/TaskDetailDrawer';
 import { WbsEditor } from '../components/wbs/WbsEditor';
 import { GanttChart } from '../components/gantt/GanttChart';
 
@@ -73,6 +74,7 @@ export function ProjectEditorPage() {
       <StatusBar />
       <ProjectSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ImportWizard open={importOpen} onClose={() => setImportOpen(false)} />
+      <TaskDetailDrawer />
     </div>
   );
 }

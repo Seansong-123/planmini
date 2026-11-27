@@ -94,6 +94,7 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
   const schedule = useProjectStore((state) => state.schedule);
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const selectTask = useProjectStore((state) => state.selectTask);
+  const openTaskDetail = useUiStore((state) => state.openTaskDetail);
   const showCritical = useUiStore((state) => state.showCritical);
   const zoomLevel = useUiStore((state) => state.zoomLevel);
 
@@ -259,6 +260,7 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
                   criticalVisible={showCritical}
                   style={{ transform: `translateY(${virtualItem.start - GANTT_HEADER_HEIGHT}px)` }}
                   onSelect={selectTask}
+                  onOpenDetail={openTaskDetail}
                 />
               );
             })}

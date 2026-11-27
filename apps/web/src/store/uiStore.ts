@@ -34,11 +34,16 @@ interface UiStoreState {
   zoomLevel: GanttZoom;
   /** 左侧 WBS 面板宽度（可拖拽 480–900px） */
   leftPanelWidth: number;
+  /** 任务详情抽屉当前任务 ID（null = 关闭；UI 状态不进撤销历史） */
+  detailTaskId: string | null;
   beginEdit(cell: EditingCell): void;
   endEdit(): void;
   toggleShowCritical(): void;
   setZoomLevel(zoom: GanttZoom): void;
   setLeftPanelWidth(width: number): void;
+  /** 打开任务详情抽屉 */
+  openTaskDetail(taskId: string): void;
+  closeTaskDetail(): void;
   /** 显示临时提示（如粘贴丢弃依赖），4 秒后自动清除 */
   showNotice(message: string): void;
   clearNotice(): void;
@@ -52,6 +57,7 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   notice: null,
   zoomLevel: 'day',
   leftPanelWidth: PANEL_DEFAULT_WIDTH,
+  detailTaskId: null,
 
   beginEdit: (cell) => set({ editingCell: cell }),
   endEdit: () => set({ editingCell: null }),
@@ -61,6 +67,10 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   setZoomLevel: (zoom) => set({ zoomLevel: zoom }),
 
   setLeftPanelWidth: (width) => set({ leftPanelWidth: clampPanelWidth(width) }),
+
+  openTaskDetail: (taskId) => set({ detailTaskId: taskId }),
+
+  closeTaskDetail: () => set({ detailTaskId: null }),
 
   showNotice: (message) => {
     if (noticeTimer !== null) clearTimeout(noticeTimer);
@@ -88,5 +98,6 @@ export function resetUiStoreForTests(): void {
     notice: null,
     zoomLevel: 'day',
     leftPanelWidth: PANEL_DEFAULT_WIDTH,
+    detailTaskId: null,
   });
 }

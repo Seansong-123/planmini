@@ -1,7 +1,7 @@
 /**
  * 甘特行容器（主文档 2.4.1 / 6.3 第 2、3 层）。
  * 行高 32px 与左侧 WBS 行一一对齐；选中行高亮 #EAF0FF，悬停浅色；
- * 行内包含任务条/摘要括号/里程碑。点击行同步选中任务。
+ * 行内包含任务条/摘要括号/里程碑。点击行同步选中任务，双击行打开任务详情抽屉（M5-1）。
  */
 import type { CSSProperties } from 'react';
 import type { ScheduledTask } from '@planmini/core';
@@ -17,6 +17,8 @@ interface GanttRowProps {
   /** 虚拟滚动定位（translateY） */
   style: CSSProperties;
   onSelect(taskId: string): void;
+  /** 双击打开任务详情抽屉（M5-1） */
+  onOpenDetail(taskId: string): void;
 }
 
 export function GanttRow({
@@ -26,6 +28,7 @@ export function GanttRow({
   criticalVisible,
   style,
   onSelect,
+  onOpenDetail,
 }: GanttRowProps) {
   return (
     <div
@@ -39,6 +42,7 @@ export function GanttRow({
         ...style,
       }}
       onClick={() => onSelect(task.id)}
+      onDoubleClick={() => onOpenDetail(task.id)}
     >
       <GanttBar
         task={task}

@@ -2,7 +2,7 @@
  * 测试辅助：构造带任务的项目写入 Dexie，并加载进 projectStore。
  * 仅测试代码使用（对应 core/src/testing.ts 的 web 侧工厂）。
  */
-import type { Dependency, DependencyType, Task, TaskType } from '@planmini/core';
+import type { Dependency, DependencyType, Task, TaskConstraint, TaskType } from '@planmini/core';
 import { projectRepository } from '../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../store/projectStore';
 
@@ -16,6 +16,7 @@ export interface SeedTaskSpec {
   progress?: number;
   owner?: string;
   notes?: string;
+  constraint?: TaskConstraint;
   collapsed?: boolean;
 }
 
@@ -41,7 +42,7 @@ function buildTask(spec: SeedTaskSpec, index: number): Task {
     name: spec.name ?? spec.id,
     type: spec.type ?? 'task',
     duration: spec.duration ?? 1,
-    constraint: { type: 'ASAP' },
+    constraint: spec.constraint ?? { type: 'ASAP' },
     progress: spec.progress ?? 0,
     owner: spec.owner ?? '',
     notes: spec.notes ?? '',

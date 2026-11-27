@@ -1,6 +1,7 @@
 /**
  * 底部状态栏（主文档 2.1 / 2.6）。
- * 任务数 / 总工期（工作日）/ 项目起止 / 关键任务数。
+ * 任务数 / 总工期（工作日）/ 项目起止 / 关键任务数；
+ * 选中任务时显示任务名 / 起止日期 / 工期 / 总浮时（12.6 M5-1）。
  */
 import { countWorkingDaysInclusive, parseDateOnly } from '@planmini/core';
 import { useProjectStore } from '../../store/projectStore';
@@ -8,18 +9,20 @@ import { useProjectStore } from '../../store/projectStore';
 export function StatusBar() {
   const project = useProjectStore((state) => state.project);
   const schedule = useProjectStore((state) => state.schedule);
+  const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
 
   const taskCount = project?.tasks.length ?? 0;
   const criticalCount = schedule?.tasks.filter((task) => task.isCritical).length ?? 0;
+  const selected = selectedTaskId !== null ? schedule?.byId[selectedTaskId] : undefined;
 
   let durationText = '—';
   let rangeText = '—';
-  if (schedule && schedule.ok && taskCount > 0) {
+  if (schedule && schedule.ok && taskCount > 0 && project) {
     try {
       const days = countWorkingDaysInclusive(
         parseDateOnly(schedule.projectStart),
         parseDateOnly(schedule.projectFinish),
-        project!.calendar,
+        project.calendar,
       );
       durationText = `${days} 工作日`;
     } catch {
@@ -37,6 +40,18 @@ export function StatusBar() {
       <span data-testid="statusbar-duration">总工期 {durationText}</span>
       <span data-testid="statusbar-range">{rangeText}</span>
       <span data-testid="statusbar-critical">关键 {criticalCount}</span>
+      {selected ? (
+        <>
+          <span className="ml-auto font-medium text-slate-800" data-testid="statusbar-task-name">
+            {selected.name}
+          </span>
+          <span data-testid="statusbar-task-range">
+            {selected.start} → {selected.finish}
+          </span>
+          <span data-testid="statusbar-task-duration">工期 {selected.duration} 工作日</span>
+          <span data-testid="statusbar-task-float">浮时 {selected.totalFloat} 工作日</span>
+        </>
+      ) : null}
     </footer>
   );
 }
