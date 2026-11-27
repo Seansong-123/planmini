@@ -1,0 +1,170 @@
+/**
+ * 任务条/摘要/里程碑/进度测试（12.5 M4-2）。
+ * 坐标断言用 style/SVG 属性而非像素截图（执行纪律）。
+ */
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { makeScheduled } from '../../test-helpers/scheduled';
+import { buildTimeline, viewportRange } from './timeline';
+import { GanttBar } from './GanttBar';
+import { GanttRow } from './GanttRow';
+import { COLOR_BAR_SELECTED } from './ganttConstants';
+
+const VIEW = viewportRange('2026-01-05', '2026-02-09');
+const timeline = buildTimeline(VIEW.viewStart, VIEW.viewEnd, 'day');
+
+/** jsdom 颜色规范化 */
+const RGB_NORMAL = 'rgb(47, 107, 255)';
+const RGB_CRITICAL = 'rgb(229, 72, 77)';
+const RGB_SELECTED_BORDER = 'rgb(29, 78, 216)';
+const RGB_MILESTONE = 'rgb(55, 65, 81)';
+
+describe('GanttBar 普通任务条', () => {
+  it('颜色 #2F6BFF、圆角 3px、高 18px、x/宽与日期一致', () => {
+    render(<GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible />);
+    const bar = screen.getByTestId('gantt-bar-t1');
+    expect(bar.style.left).toBe('224px'); // 2026-01-05 = 轴起 + 7 天 × 32
+    expect(bar.style.width).toBe('160px'); // 5 个日历日（01-05..01-09）
+    expect(bar.style.backgroundColor).toBe(RGB_NORMAL);
+    expect(bar.style.height).toBe('18px');
+    expect(bar.style.borderRadius).toBe('3px');
+    expect(bar.style.top).toBe('7px');
+  });
+
+  it('关键任务 #E5484D；关键路径开关关闭时按普通色', () => {
+    const critical = makeScheduled({ id: 'c1', isCritical: true });
+    const { rerender } = render(
+      <GanttBar task={critical} timeline={timeline} selected={false} criticalVisible />,
+    );
+    expect(screen.getByTestId('gantt-bar-c1').style.backgroundColor).toBe(RGB_CRITICAL);
+    rerender(
+      <GanttBar task={critical} timeline={timeline} selected={false} criticalVisible={false} />,
+    );
+    expect(screen.getByTestId('gantt-bar-c1').style.backgroundColor).toBe(RGB_NORMAL);
+  });
+
+  it('选中任务条描边 2px #1D4ED8', () => {
+    render(<GanttBar task={makeScheduled()} timeline={timeline} selected criticalVisible={false} />);
+    expect(screen.getByTestId('gantt-bar-t1').style.border).toContain(RGB_SELECTED_BORDER);
+    expect(screen.getByTestId('gantt-bar-t1').style.border).toContain('2px');
+  });
+
+  it('进度填充宽度 = 进度百分比', () => {
+    render(
+      <GanttBar task={makeScheduled({ progress: 40 })} timeline={timeline} selected={false} criticalVisible={false} />,
+    );
+    expect(screen.getByTestId('gantt-progress-t1').style.width).toBe('40%');
+  });
+
+  it('进度 0 不渲染填充层', () => {
+    render(<GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible={false} />);
+    expect(screen.queryByTestId('gantt-progress-t1')).toBeNull();
+  });
+});
+
+describe('GanttBar 摘要括号条', () => {
+  it('黑色括号形：高 8px、含顶线与两端向下三角', () => {
+    const summary = makeScheduled({
+      id: 's1',
+      isSummary: true,
+      start: '2026-01-05',
+      finish: '2026-01-14',
+    });
+    render(<GanttBar task={summary} timeline={timeline} selected={false} criticalVisible={false} />);
+    const bar = screen.getByTestId('gantt-bar-s1');
+    expect(bar.style.height).toBe('8px');
+    expect(bar.style.top).toBe('12px');
+    expect(bar.style.left).toBe('224px');
+    expect(bar.style.width).toBe('320px'); // 01-05..01-14 = 10 个日历日
+    // 三角：borderTop 有色 + 左右透明 → 向下小三角
+    const triangles = Array.from(bar.children) as HTMLElement[];
+    expect(triangles.length).toBe(3);
+    expect(triangles[0]!.style.backgroundColor).toBe('rgb(17, 24, 39)');
+    expect(triangles[1]!.style.borderTop).toContain('6px solid');
+    expect(triangles[1]!.style.borderLeft).toContain('transparent');
+    expect(triangles[2]!.style.borderRight).toContain('transparent');
+  });
+});
+
+describe('GanttBar 里程碑菱形', () => {
+  it('18×18、旋转 45°、普通深灰 / 关键红', () => {
+    const { rerender } = render(
+      <GanttBar
+        task={makeScheduled({ id: 'm1', type: 'milestone', duration: 0, start: '2026-02-09', finish: '2026-02-09' })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    const diamond = screen.getByTestId('gantt-milestone-m1');
+    expect(diamond.style.width).toBe('18px');
+    expect(diamond.style.height).toBe('18px');
+    expect(diamond.style.transform).toBe('rotate(45deg)');
+    expect(diamond.style.backgroundColor).toBe(RGB_MILESTONE);
+    // 2026-02-09 中心 = 轴起 + 42 天 × 32 + 16
+    expect(diamond.style.left).toBe(`${42 * 32 + 16 - 9}px`);
+    rerender(
+      <GanttBar
+        task={makeScheduled({
+          id: 'm2',
+          type: 'milestone',
+          duration: 0,
+          start: '2026-02-09',
+          finish: '2026-02-09',
+          isCritical: true,
+        })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    expect(screen.getByTestId('gantt-milestone-m2').style.backgroundColor).toBe(RGB_CRITICAL);
+  });
+
+  it('里程碑选中描边', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ id: 'm3', type: 'milestone', duration: 0 })}
+        timeline={timeline}
+        selected
+        criticalVisible={false}
+      />,
+    );
+    expect(screen.getByTestId('gantt-milestone-m3').style.border).toContain(RGB_SELECTED_BORDER);
+  });
+});
+
+describe('GanttRow 行容器', () => {
+  it('行高 32px；选中背景 #EAF0FF；点击回调 taskId', () => {
+    let clicked: string | null = null;
+    const { rerender } = render(
+      <GanttRow
+        task={makeScheduled()}
+        selected={false}
+        timeline={timeline}
+        criticalVisible={false}
+        style={{ transform: 'translateY(0px)' }}
+        onSelect={(id) => {
+          clicked = id;
+        }}
+      />,
+    );
+    const row = screen.getByTestId('gantt-row-1');
+    expect(row.style.height).toBe('32px');
+    row.click();
+    expect(clicked).toBe('t1');
+    rerender(
+      <GanttRow
+        task={makeScheduled()}
+        selected
+        timeline={timeline}
+        criticalVisible={false}
+        style={{ transform: 'translateY(0px)' }}
+        onSelect={() => undefined}
+      />,
+    );
+    const selectedRow = screen.getByTestId('gantt-row-1') as HTMLElement;
+    // #EAF0FF → rgb(234, 240, 255)
+    expect(selectedRow.style.backgroundColor).toBe('rgb(234, 240, 255)');
+  });
+});
