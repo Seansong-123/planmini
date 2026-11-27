@@ -24,7 +24,11 @@ const SAVE_STATUS_CLASS: Record<SaveStatus, string> = {
   error: 'text-red-600',
 };
 
-export function TopBar() {
+interface TopBarProps {
+  onOpenSettings?(): void;
+}
+
+export function TopBar({ onOpenSettings }: TopBarProps) {
   const navigate = useNavigate();
   const projectName = useProjectStore((state) => state.project?.name ?? '');
   const saveStatus = useProjectStore((state) => state.saveStatus);
@@ -126,6 +130,16 @@ export function TopBar() {
         >
           导出 Excel
         </button>
+        {onOpenSettings ? (
+          <button
+            type="button"
+            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+            onClick={onOpenSettings}
+            data-testid="topbar-settings"
+          >
+            项目设置
+          </button>
+        ) : null}
       </div>
       {importError ? (
         <p className="absolute top-14 right-6 rounded bg-red-50 px-3 py-2 text-xs text-red-600" data-testid="topbar-import-error">

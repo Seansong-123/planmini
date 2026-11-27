@@ -1,17 +1,19 @@
 /**
  * 项目编辑页（M2 骨架）。
- * 顶部栏（返回/项目名/保存状态/撤销重做/导入导出）+ WBS 占位；M3 接入树表。
+ * 顶部栏（返回/项目名/保存状态/撤销重做/导入导出/项目设置）+ WBS 占位；M3 接入树表。
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { closeProject, useProjectStore } from '../store/projectStore';
 import { useAutosave } from '../hooks/useAutosave';
 import { TopBar } from '../components/layout/TopBar';
+import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
 
 export function ProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
   const loadStatus = useProjectStore((state) => state.loadStatus);
   const projectName = useProjectStore((state) => state.project?.name ?? null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -43,10 +45,11 @@ export function ProjectEditorPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <TopBar />
+      <TopBar onOpenSettings={() => setSettingsOpen(true)} />
       <p className="px-6 py-8 text-sm text-slate-500" data-testid="editor-placeholder">
         WBS 树表将在后续里程碑提供，当前可使用顶部「导出 JSON」备份项目。
       </p>
+      <ProjectSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }
