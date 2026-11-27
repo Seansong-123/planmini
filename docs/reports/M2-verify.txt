@@ -1,54 +1,170 @@
-=== PlanMini M2 verify ===
-date: 2026-11-28 01:27:53 +0800
-command: pnpm verify (lint + typecheck + test + build)
-exit: 0
 
+> planmini@0.1.0 verify /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm lint && pnpm typecheck && pnpm test && pnpm build
+
+
+> planmini@0.1.0 lint /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> eslint . && prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> planmini@0.1.0 typecheck /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm -r typecheck
+
+Scope: 4 of 5 workspace projects
+packages/core typecheck$ tsc --noEmit
+packages/exporter typecheck$ tsc --noEmit
+packages/exporter typecheck: Done
+packages/core typecheck: Done
+packages/importer typecheck$ tsc --noEmit
+packages/importer typecheck: Done
+apps/web typecheck$ tsc --noEmit
+apps/web typecheck: Done
+
+> planmini@0.1.0 test /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm -r test
+
+Scope: 4 of 5 workspace projects
 packages/core test$ TZ=Asia/Shanghai vitest run && TZ=America/Los_Angeles vitest run
-packages/exporter test:  ✓ src/index.test.ts (1 test) 24ms
+packages/exporter test$ vitest run
+packages/exporter test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/exporter
+packages/core test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/core
+packages/exporter test:  ✓ src/index.test.ts (1 test) 29ms
 packages/exporter test:  Test Files  1 passed (1)
 packages/exporter test:       Tests  1 passed (1)
-packages/core test:  ✓ src/calendar.test.ts (42 tests) 59ms
-packages/core test:  ✓ src/schedule.forward.test.ts (20 tests) 26ms
-packages/core test:  ✓ src/schedule.summary.test.ts (12 tests) 51ms
-packages/core test:  ✓ src/validation.test.ts (19 tests) 19ms
-packages/core test:  ✓ src/schedule.backward.test.ts (11 tests) 73ms
-packages/core test:  ✓ src/tree.test.ts (16 tests) 12ms
-packages/core test:  ✓ src/schedule.standard.test.ts (6 tests) 83ms
-packages/core test:  ✓ src/index.test.ts (2 tests) 40ms
-packages/core test:  ✓ src/schedule.perf.test.ts (2 tests) 508ms
-packages/core test:    ✓ 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺） 505ms
+packages/exporter test:    Start at  01:28:58
+packages/exporter test:    Duration  1.11s (transform 42ms, setup 0ms, collect 44ms, tests 29ms, environment 0ms, prepare 298ms)
+packages/exporter test: Done
+packages/core test:  ✓ src/calendar.test.ts (42 tests) 16ms
+packages/core test:  ✓ src/schedule.forward.test.ts (20 tests) 27ms
+packages/core test:  ✓ src/schedule.summary.test.ts (12 tests) 26ms
+packages/core test:  ✓ src/schedule.backward.test.ts (11 tests) 49ms
+packages/core test:  ✓ src/validation.test.ts (19 tests) 55ms
+packages/core test:  ✓ src/tree.test.ts (16 tests) 10ms
+packages/core test:  ✓ src/schedule.standard.test.ts (6 tests) 37ms
+packages/core test:  ✓ src/index.test.ts (2 tests) 8ms
+packages/core test: stdout | src/schedule.perf.test.ts > 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺）
+packages/core test: [perf] schedule(1000 tasks / 5000 deps) best=39.8ms all=[128.0, 39.8, 52.5]ms
+packages/core test:  ✓ src/schedule.perf.test.ts (2 tests) 434ms
+packages/core test:    ✓ 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺） 431ms
 packages/core test:  Test Files  9 passed (9)
 packages/core test:       Tests  130 passed (130)
-packages/core test:  ✓ src/schedule.summary.test.ts (12 tests) 52ms
-packages/core test:  ✓ src/schedule.forward.test.ts (20 tests) 74ms
-packages/core test:  ✓ src/calendar.test.ts (42 tests) 38ms
-packages/core test:  ✓ src/validation.test.ts (19 tests) 27ms
-packages/core test:  ✓ src/tree.test.ts (16 tests) 10ms
-packages/core test:  ✓ src/schedule.backward.test.ts (11 tests) 18ms
-packages/core test:  ✓ src/index.test.ts (2 tests) 9ms
-packages/core test:  ✓ src/schedule.standard.test.ts (6 tests) 88ms
-packages/core test:  ✓ src/schedule.perf.test.ts (2 tests) 536ms
+packages/core test:    Start at  01:28:58
+packages/core test:    Duration  3.29s (transform 276ms, setup 0ms, collect 784ms, tests 662ms, environment 4ms, prepare 2.55s)
+packages/core test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/core
+packages/core test:  ✓ src/calendar.test.ts (42 tests) 42ms
+packages/core test:  ✓ src/schedule.summary.test.ts (12 tests) 15ms
+packages/core test:  ✓ src/schedule.forward.test.ts (20 tests) 33ms
+packages/core test:  ✓ src/validation.test.ts (19 tests) 13ms
+packages/core test:  ✓ src/schedule.backward.test.ts (11 tests) 101ms
+packages/core test:  ✓ src/tree.test.ts (16 tests) 49ms
+packages/core test:  ✓ src/schedule.standard.test.ts (6 tests) 138ms
+packages/core test:  ✓ src/index.test.ts (2 tests) 11ms
+packages/core test: stdout | src/schedule.perf.test.ts > 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺）
+packages/core test: [perf] schedule(1000 tasks / 5000 deps) best=50.5ms all=[141.4, 73.1, 50.5]ms
+packages/core test:  ✓ src/schedule.perf.test.ts (2 tests) 559ms
 packages/core test:    ✓ 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺） 532ms
 packages/core test:  Test Files  9 passed (9)
 packages/core test:       Tests  130 passed (130)
-packages/importer test:  ✓ src/mppXml.test.ts (15 tests) 64ms
-packages/importer test:  ✓ src/importReport.test.ts (7 tests) 15ms
-packages/importer test:  ✓ src/excelImport.test.ts (12 tests) 1111ms
-packages/importer test:    ✓ importExcelWorkbook（模板导入） > 导入 9 行数据：名称/工期/前置/进度/负责人完整，里程碑正确 1013ms
+packages/core test:    Start at  09:29:02
+packages/core test:    Duration  2.77s (transform 241ms, setup 0ms, collect 736ms, tests 961ms, environment 4ms, prepare 2.08s)
+packages/core test: Done
+packages/importer test$ vitest run
+packages/importer test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/importer
+packages/importer test:  ✓ src/mppXml.test.ts (15 tests) 19ms
+packages/importer test:  ✓ src/importReport.test.ts (7 tests) 20ms
+packages/importer test:  ✓ src/excelImport.test.ts (12 tests) 1326ms
+packages/importer test:    ✓ importExcelWorkbook（模板导入） > 导入 9 行数据：名称/工期/前置/进度/负责人完整，里程碑正确 1249ms
 packages/importer test:  Test Files  3 passed (3)
 packages/importer test:       Tests  34 passed (34)
-apps/web test:  ✓ src/store/projectStore.test.ts (15 tests) 774ms
-apps/web test:    ✓ projectStore > 同 label 超过合并窗口不合并 326ms
-apps/web test:  ✓ src/pages/ProjectEditorPage.test.tsx (8 tests) 816ms
-apps/web test:    ✓ ProjectEditorPage > 修改后自动保存写回 IndexedDB 529ms
-apps/web test:  ✓ src/components/import/ImportWizard.test.tsx (7 tests) 1628ms
-apps/web test:    ✓ ImportWizard 第 2/3 步：Excel 全流程 > 模板 Excel → 预览 → 创建 1207ms
+packages/importer test:    Start at  01:29:05
+packages/importer test:    Duration  3.55s (transform 196ms, setup 0ms, collect 622ms, tests 1.37s, environment 4.45s, prepare 636ms)
+packages/importer test: Done
+apps/web test$ vitest run
+apps/web test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 1 步：选择文件 > 选择 .mpp 立即提示另存为 XML/Excel，不尝试解析
+apps/web test: DBG file.size = 10
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 1 步：选择文件 > 选择 .json 提示走「导入 JSON」入口
+apps/web test: DBG file.size = 2
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 1 步：选择文件 > 未知类型提示不支持的文件
+apps/web test: DBG file.size = 1
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：XML 全流程 > 解析 → 预览数量 → 创建新项目并跳转
+apps/web test: DBG file.size = 7337
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：XML 全流程 > 损坏 XML 显示错误不进入预览
+apps/web test: DBG file.size = 16
+apps/web test:  ✓ src/store/projectStore.test.ts (15 tests) 664ms
+apps/web test:    ✓ projectStore > 同 label 超过合并窗口不合并 324ms
+apps/web test:  ✓ src/pages/ProjectEditorPage.test.tsx (8 tests) 887ms
+apps/web test:    ✓ ProjectEditorPage > 修改后自动保存写回 IndexedDB 525ms
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：Excel 全流程 > 模板 Excel → 预览 → 创建
+apps/web test: DBG file.size = 6857
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：Excel 全流程 > 切换到「保留导入日期」模式可选
+apps/web test: DBG file.size = 6857
+apps/web test:  ✓ src/components/import/ImportWizard.test.tsx (7 tests) 1973ms
+apps/web test:    ✓ ImportWizard 第 2/3 步：Excel 全流程 > 模板 Excel → 预览 → 创建 1470ms
+apps/web test:  ✓ src/lib/projectFile.test.ts (9 tests) 93ms
+apps/web test:  ✓ src/store/history.test.ts (10 tests) 9ms
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > get 返回已创建项目；不存在时返回 undefined
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > update 更新内容并刷新 updatedAt
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > list 按 updatedAt 倒序排列
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > delete 删除项目
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > importProject 重新分配项目 ID 并刷新时间戳、保留任务
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > schema 迁移：版本 1 打开成功且包含 id 主键与 updatedAt 索引
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test:  ✓ src/db/projectRepository.test.ts (7 tests) 198ms
+apps/web test:  ✓ src/components/settings/ProjectSettingsDrawer.test.tsx (5 tests) 493ms
+apps/web test:  ✓ src/pages/ProjectListPage.test.tsx (5 tests) 376ms
+apps/web test:  ✓ src/components/project/CreateProjectDialog.test.tsx (4 tests) 270ms
+apps/web test:  ✓ src/hooks/useAutosave.test.ts (2 tests) 66ms
+apps/web test:  ✓ src/App.test.tsx (2 tests) 417ms
+apps/web test:  ✓ src/lib/download.test.ts (2 tests) 35ms
+apps/web test: stdout | src/components/import/debug6.test.ts > Blob part 行为 > ArrayBuffer vs Uint8Array vs Buffer
+apps/web test: Blob [Uint8Array]: 300
+apps/web test: Blob [ArrayBuffer]: 300
+apps/web test: stdout | src/components/import/debug6.test.ts > Blob part 行为 > ArrayBuffer vs Uint8Array vs Buffer
+apps/web test: Blob [nodeBuffer]: 300 | realm instanceof Uint8Array: false
+apps/web test: File [Uint8Array]: 300
+apps/web test: File [ArrayBuffer]: 300
+apps/web test: File [Blob]: 300
+apps/web test:  ✓ src/components/import/debug6.test.ts (1 test) 19ms
+apps/web test:  ✓ src/smoke.test.ts (2 tests) 4ms
 apps/web test:  Test Files  14 passed (14)
 apps/web test:       Tests  79 passed (79)
+apps/web test:    Start at  01:29:09
+apps/web test:    Duration  15.53s (transform 505ms, setup 6.42s, collect 3.18s, tests 5.50s, environment 20.17s, prepare 2.85s)
+apps/web test: Done
 
-=== M2-6 验收清单（docs/本地文件导入方案.md 第 5 节）逐项自测 ===
-[x] 1. 导入 10 任务/3 级 WBS/FS-SS-FF-SF/1 里程碑 XML：fixtures/sample-project.xml → mppXml.test.ts 15 用例 + importReport.test.ts 装配用例断言任务数 10、依赖 5、里程碑 1、三级父子关系正确
-[x] 2. 重算日期与原始日期差异 ≤ 1 工作日且差异报告逐条列出：importReport.test.ts 'CPM 重算日期与 MS Project 原始日期一致' 断言 dateDiffs=[] 且关键日期逐一核对；ImportWizard 第 2 步渲染差异表 import-date-diffs
-[x] 3. 导入 PlanMini 模板 Excel：excelImport.test.ts '导入 9 行数据' 断言名称/工期/前置/进度(50)/负责人(张三)/备注(联调窗口)/里程碑完整；ImportWizard Excel 全流程端到端用例通过
-[x] 4. 非法依赖/循环依赖不崩溃：importReport.test.ts CYCLE 用例 ok=false+错误码 CYCLE；断链依赖 DEPENDENCY_SKIPPED 跳过并写入报告；损坏 XML 返回 FILE_CORRUPT（原因清晰）
-[x] 5. 原生 .mpp 明确拒绝：detectImportFileKind + MPP_REJECT_MESSAGE；ImportWizard 第 1 步用例断言提示『另存为 XML 或 Excel』且不进入预览
+> planmini@0.1.0 build /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm -r build
+
+Scope: 4 of 5 workspace projects
+packages/exporter build$ tsc --noEmit
+packages/core build$ tsc --noEmit
+packages/exporter build: Done
+packages/core build: Done
+packages/importer build$ tsc --noEmit
+packages/importer build: Done
+apps/web build$ tsc --noEmit && vite build
+apps/web build: vite v5.4.21 building for production...
+apps/web build: transforming...
+apps/web build: (node:86164) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+apps/web build: (Use `node --trace-warnings ...` to show where the warning was created)
+apps/web build: ✓ 88 modules transformed.
+apps/web build: rendering chunks...
+apps/web build: computing gzip size...
+apps/web build: dist/index.html                        0.40 kB │ gzip:   0.29 kB
+apps/web build: dist/assets/index-xsbCNimj.css        12.23 kB │ gzip:   3.01 kB
+apps/web build: dist/assets/index-naEvptOI.js        351.21 kB │ gzip: 116.48 kB
+apps/web build: dist/assets/exceljs.min-DBZ4wA0R.js  938.56 kB │ gzip: 271.04 kB
+apps/web build: ✓ built in 9.31s
+apps/web build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/web build: - Using dynamic import() to code-split the application
+apps/web build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+apps/web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/web build: Done
