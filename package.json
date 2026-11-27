@@ -16,10 +16,11 @@
     "e2e": "pnpm --filter @planmini/web e2e",
     "seed:sample": "node scripts/seed-sample.ts",
     "demo:sample": "node scripts/demo-sample.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "perf": "node scripts/perf-benchmark.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.10.0",
+    "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^9.17.0",
     "@planmini/core": "workspace:*",
     "@planmini/exporter": "workspace:*",
