@@ -14,3 +14,5 @@
 | 2026-11-27 | D-30 | MSO 冲突警告：任务存在依赖且最终开始 ≠ MSO 日期（依赖推着走）或 ≠ 依赖推导开始（约束压着依赖）任一成立即发 CONSTRAINT_CONFLICT | 同时覆盖主文档 4.7（依赖要求更晚取更晚+警告）与 4.9 CON-02（MSO 晚于依赖按 MSO 开始+警告）两个方向 |
 | 2026-11-27 | D-31 | 覆盖率统计排除 src/index.ts（纯再导出）与 src/types.ts（纯类型，无运行时代码）；阈值按主文档 4.9 只设 statements ≥90 / branches ≥85 | 避免无逻辑文件的 0% 拉低均值；两文件行为由 index.test.ts 公共 API 测试兜底 |
 | 2026-11-27 | D-32 | 性能测试在测试内先预热跑一次再计时，阈值 200ms；实测非插桩 ~40ms、coverage 插桩下 ~186ms | v8 插桩会放大约 5 倍耗时；预热排除 JIT 干扰，两档实测均低于主文档 4.10 阈值 |
+| 2026-11-28 | D-33 | M2 依赖落地：web 增 zustand@5/immer@11/dexie@4/react-router-dom@7/nanoid@6 + devDep fake-indexeddb@6；importer 包增 exceljs@4.4/nanoid@6，web 增 @planmini/importer 引用 | 全部在主文档 3.2 白名单内；react-router-dom 即 D-23 预留的 M2 路由方案；nanoid 同为 types.ts 约定的 ID 生成器 |
+| 2026-11-28 | D-34 | 日历模板语义：5x8=周一~五、6x8=周一~六、7x8=周一~日，均为 8 小时/天 | 主文档只给模板名未给语义；按行业惯例 6x8 含周六、7x8 全周 |

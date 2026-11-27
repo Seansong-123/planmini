@@ -11,7 +11,16 @@
   },
   "dependencies": {
     "@planmini/core": "workspace:*",
+    "@planmini/importer": "workspace:^",
+    "dexie": "^4.4.7",
+    "immer": "^11.2.13",
+    "nanoid": "^6.0.2",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8"
   }
 }
