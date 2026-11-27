@@ -21,5 +21,17 @@ export type {
   ValidationResult,
   WorkCalendar,
 } from './types';
+export {
+  countWorkingDaysInclusive,
+  finishDateFromDuration,
+  formatDateOnly,
+  isWorkingDay,
+  nextWorkingDay,
+  parseDateOnly,
+  previousWorkingDay,
+  shiftWorkingDays,
+  startDateFromFinish,
+  workingDayDifference,
+} from './calendar';
 export { validateProject } from './validation';
 export const CORE_VERSION = '0.1.0';
