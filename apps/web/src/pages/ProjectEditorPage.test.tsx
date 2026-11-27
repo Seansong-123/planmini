@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectRepository } from '../db/projectRepository';
+import { serializeProjectFile } from '../lib/projectFile';
 import { resetProjectStoreForTests, useProjectStore } from '../store/projectStore';
 import { ProjectEditorPage } from './ProjectEditorPage';
 
@@ -27,15 +28,20 @@ function renderEditor(id: string): void {
   );
 }
 
+async function createAndRenderEditor(name: string): Promise<string> {
+  const id = await useProjectStore.getState().createProject({
+    name,
+    startDate: '2026-01-05',
+    calendarTemplate: '5x8',
+  });
+  resetProjectStoreForTests();
+  renderEditor(id);
+  return id;
+}
+
 describe('ProjectEditorPage', () => {
   it('加载项目并显示顶部栏骨架', async () => {
-    const id = await useProjectStore.getState().createProject({
-      name: '编辑页项目',
-      startDate: '2026-01-05',
-      calendarTemplate: '5x8',
-    });
-    resetProjectStoreForTests();
-    renderEditor(id);
+    await createAndRenderEditor('编辑页项目');
     expect(await screen.findByTestId('topbar-project-name')).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByTestId('topbar-project-name').textContent).toBe('编辑页项目');
@@ -43,6 +49,7 @@ describe('ProjectEditorPage', () => {
     expect(screen.getByTestId('editor-placeholder')).toBeTruthy();
     expect(screen.getByTestId('topbar-back')).toBeTruthy();
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');
+    expect((screen.getByTestId('topbar-export-excel') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('项目不存在时显示未找到', async () => {
@@ -72,5 +79,83 @@ describe('ProjectEditorPage', () => {
       { timeout: 2000 },
     );
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');
+  });
+});
+
+describe('TopBar（经编辑页渲染）', () => {
+  beforeEach(() => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:mock'),
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true });
+  });
+
+  it('撤销/重做随历史启用与禁用', async () => {
+    await createAndRenderEditor('顶部栏项目');
+    await screen.findByTestId('topbar-undo');
+    const undo = () => screen.getByTestId('topbar-undo') as HTMLButtonElement;
+    const redo = () => screen.getByTestId('topbar-redo') as HTMLButtonElement;
+    expect(undo().disabled).toBe(true);
+    useProjectStore.getState().updateProject((draft) => {
+      draft.name = '改名一';
+    }, '改名');
+    await waitFor(() => expect(undo().disabled).toBe(false));
+    fireEvent.click(undo());
+    expect(useProjectStore.getState().project?.name).toBe('顶部栏项目');
+    expect(redo().disabled).toBe(false);
+    fireEvent.click(redo());
+    expect(useProjectStore.getState().project?.name).toBe('改名一');
+  });
+
+  it('导出 JSON 触发下载', async () => {
+    await createAndRenderEditor('顶部栏项目');
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    fireEvent.click(await screen.findByTestId('topbar-export-json'));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    clickSpy.mockRestore();
+  });
+
+  it('导入 JSON 创建新项目并跳转', async () => {
+    const sourceId = await useProjectStore.getState().createProject({
+      name: '导入源',
+      startDate: '2026-01-05',
+      calendarTemplate: '5x8',
+    });
+    const source = await projectRepository.get(sourceId);
+    resetProjectStoreForTests();
+    await createAndRenderEditor('顶部栏项目');
+    await screen.findByTestId('topbar-import-json-input');
+    const file = new File([serializeProjectFile(source!)], 'backup.planmini.json', {
+      type: 'application/json',
+    });
+    const input = screen.getByTestId('topbar-import-json-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    // 导入后跳转到新项目编辑页，顶部栏显示导入的项目名
+    await waitFor(() => {
+      expect(screen.getByTestId('topbar-project-name').textContent).toBe('导入源');
+    });
+    // 导入为新项目：种子 2 个（导入源 + 顶部栏项目）+ 导入副本 = 3 个
+    const list = await projectRepository.list();
+    expect(list).toHaveLength(3);
+    const imported = list.find((p) => p.name === '导入源' && p.id !== sourceId);
+    expect(imported).toBeTruthy();
+    expect(useProjectStore.getState().project?.id).toBe(imported?.id);
+  });
+
+  it('导入非法 JSON 显示错误信息', async () => {
+    await createAndRenderEditor('顶部栏项目');
+    await screen.findByTestId('topbar-import-json-input');
+    const file = new File(['{"format":"other"}'], 'bad.planmini.json', { type: 'application/json' });
+    const input = screen.getByTestId('topbar-import-json-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    const banner = await screen.findByTestId('topbar-import-error');
+    expect(banner.textContent).toContain('导入失败');
+    expect(banner.textContent).toContain('format');
+    // 库中只有原种子项目，未创建半成品
+    expect(await projectRepository.list()).toHaveLength(1);
   });
 });

@@ -100,6 +100,8 @@ function checkTask(value: unknown): Task {
   if (type !== 'task' && type !== 'milestone') {
     fail('BAD_STRUCTURE', `task.type 非法：${type}`);
   }
+  const constraintType = constraint['type'] as Task['constraint']['type'];
+  const constraintDate = constraint['date'];
   return {
     id: assertString(value['id'], 'task.id'),
     parentId: value['parentId'] === null ? null : assertString(value['parentId'], 'task.parentId'),
@@ -107,7 +109,10 @@ function checkTask(value: unknown): Task {
     name: assertString(value['name'], 'task.name'),
     type,
     duration: assertNumber(value['duration'], 'task.duration'),
-    constraint: { type: constraint['type'] as Task['constraint']['type'], date: constraint['date'] as ISODate | undefined },
+    constraint:
+      typeof constraintDate === 'string'
+        ? { type: constraintType, date: constraintDate as ISODate }
+        : { type: constraintType },
     progress: assertNumber(value['progress'], 'task.progress'),
     owner: assertString(value['owner'] ?? '', 'task.owner'),
     notes: assertString(value['notes'] ?? '', 'task.notes'),
