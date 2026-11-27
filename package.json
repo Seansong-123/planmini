@@ -16,6 +16,8 @@
     "e2e": "pnpm --filter @planmini/web e2e",
     "seed:sample": "node scripts/seed-sample.ts",
     "demo:sample": "node scripts/demo-sample.ts",
+    "gen:icons": "node scripts/generate-pwa-icons.ts",
+    "check:offline": "node scripts/offline-check.ts",
     "format": "prettier --write .",
     "perf": "node scripts/perf-benchmark.ts"
   },
@@ -42,6 +44,7 @@
     "typescript": "~5.6.3",
     "typescript-eslint": "^8.18.0",
     "vite": "^5.4.11",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "^2.1.8"
   }
 }

@@ -1,0 +1,6 @@
+(node:68494) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS 在线首访：project-list 渲染，Service Worker 就绪
+PASS 离线刷新：断网后 reload 仍渲染项目列表（PWA 预缓存生效）
+PASS 离线深链：/project/:id 离线直达由 navigateFallback 回退壳页
+RESULT: PASS（离线三项全部通过）
