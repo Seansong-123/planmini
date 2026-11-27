@@ -30,7 +30,13 @@ export const WBS_COLUMNS: WbsColumnMeta[] = [
   { field: 'wbs', label: 'WBS', width: 72, editableOnSummary: false, editableOnLeaf: false },
   { field: 'name', label: '任务名称', width: 280, editableOnSummary: true, editableOnLeaf: true },
   { field: 'type', label: '任务类型', width: 88, editableOnSummary: false, editableOnLeaf: true },
-  { field: 'duration', label: '工期(工作日)', width: 88, editableOnSummary: false, editableOnLeaf: true },
+  {
+    field: 'duration',
+    label: '工期(工作日)',
+    width: 88,
+    editableOnSummary: false,
+    editableOnLeaf: true,
+  },
   { field: 'start', label: '开始', width: 104, editableOnSummary: false, editableOnLeaf: false },
   { field: 'finish', label: '完成', width: 104, editableOnSummary: false, editableOnLeaf: false },
   {

@@ -133,9 +133,8 @@ export function WbsRow({
     onSelect(task.id);
   };
 
-  const editingField: WbsColumnField | null = editingCell?.taskId === task.id
-    ? (editingCell.field as WbsColumnField)
-    : null;
+  const editingField: WbsColumnField | null =
+    editingCell?.taskId === task.id ? (editingCell.field as WbsColumnField) : null;
 
   const dropStyle: CSSProperties =
     dropHint === 'inside'

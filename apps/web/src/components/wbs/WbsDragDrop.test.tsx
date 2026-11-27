@@ -50,10 +50,7 @@ function rowRect(el: HTMLElement, top: number, height = 32): void {
 
 /** RTL 的 fireEvent.dragOver 不透传 clientY（jsdom 无 DragEvent），改用原生 MouseEvent 派发 */
 function dragOverAt(el: HTMLElement, clientY: number): void {
-  fireEvent(
-    el,
-    new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY }),
-  );
+  fireEvent(el, new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY }));
 }
 
 function row(wbs: string): HTMLElement {

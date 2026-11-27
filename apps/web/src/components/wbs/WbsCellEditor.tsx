@@ -14,8 +14,7 @@ interface WbsCellEditorProps {
   onCancel(): void;
 }
 
-const INPUT_CLASS =
-  'h-6 w-full rounded border px-1 text-sm leading-none outline-none';
+const INPUT_CLASS = 'h-6 w-full rounded border px-1 text-sm leading-none outline-none';
 
 export function WbsCellEditor({ field, initialValue, commit, onCancel }: WbsCellEditorProps) {
   const [value, setValue] = useState(initialValue);

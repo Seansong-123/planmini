@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Dependency } from '@planmini/core';
 import { applyPredecessors } from './dependencyOps';
-import { findDependencyCycle, formatPredecessorText, parsePredecessorText } from './predecessorText';
 import {
-  validateDuration,
-  validateName,
-  validateProgress,
-} from './taskFieldValidation';
+  findDependencyCycle,
+  formatPredecessorText,
+  parsePredecessorText,
+} from './predecessorText';
+import { validateDuration, validateName, validateProgress } from './taskFieldValidation';
 
 function dep(
   id: string,
@@ -178,10 +178,7 @@ describe('formatPredecessorText', () => {
   it('多条依赖按顺序拼接，lag 为 0 也显式输出', () => {
     const text = formatPredecessorText(
       'm',
-      [
-        dep('d1', 'a', 'm', 'FS', 0),
-        dep('d2', 'b', 'm', 'SS', 1),
-      ],
+      [dep('d1', 'a', 'm', 'FS', 0), dep('d2', 'b', 'm', 'SS', 1)],
       new Map([
         ['a', '1'],
         ['b', '2'],

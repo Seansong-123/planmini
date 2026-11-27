@@ -181,7 +181,12 @@ describe('前置任务编辑（M3-2）', () => {
   });
 
   it('语法非法红框不写入', async () => {
-    await setup({ tasks: [{ id: 'a', name: '任务一' }, { id: 'b', name: '任务二', order: 1 }] });
+    await setup({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+      ],
+    });
     fireEvent.doubleClick(within(row('2')).getByTestId('wbs-cell-predecessors-2'));
     fireEvent.change(editor('predecessors'), { target: { value: '1XX' } });
     fireEvent.keyDown(editor('predecessors'), { key: 'Enter' });

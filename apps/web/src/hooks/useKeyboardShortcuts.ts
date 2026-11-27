@@ -34,9 +34,7 @@ function moveSelection(key: string): void {
   if (rows.length === 0) return;
   const index = current === null ? -1 : rows.findIndex((row) => row.id === current);
   const nextIndex =
-    key === 'ArrowDown'
-      ? Math.min(index + 1, rows.length - 1)
-      : Math.max(index - 1, 0);
+    key === 'ArrowDown' ? Math.min(index + 1, rows.length - 1) : Math.max(index - 1, 0);
   const next = rows[nextIndex < 0 ? 0 : nextIndex];
   if (next) store.selectTask(next.id);
 }

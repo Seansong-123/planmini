@@ -29,7 +29,8 @@ interface DropTarget {
 
 export function WbsTable() {
   const schedule = useProjectStore((state) => state.schedule);
-  const dependencies = useProjectStore((state) => state.project?.dependencies) ?? EMPTY_DEPENDENCIES;
+  const dependencies =
+    useProjectStore((state) => state.project?.dependencies) ?? EMPTY_DEPENDENCIES;
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const selectTask = useProjectStore((state) => state.selectTask);
   const toggleCollapse = useProjectStore((state) => state.toggleCollapse);
@@ -134,7 +135,9 @@ export function WbsTable() {
               </div>
             ))}
           </div>
-          <div style={{ height: virtualizer.getTotalSize() - WBS_HEADER_HEIGHT, position: 'relative' }}>
+          <div
+            style={{ height: virtualizer.getTotalSize() - WBS_HEADER_HEIGHT, position: 'relative' }}
+          >
             {virtualizer.getVirtualItems().map((virtualItem) => {
               const task = rows[virtualItem.index];
               if (!task) return null;

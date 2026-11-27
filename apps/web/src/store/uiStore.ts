@@ -7,13 +7,7 @@ import { create } from 'zustand';
 
 /** 行内可编辑字段（与 wbsColumns 的 editable 标记配合） */
 export type EditableField =
-  | 'name'
-  | 'type'
-  | 'duration'
-  | 'owner'
-  | 'progress'
-  | 'notes'
-  | 'predecessors';
+  'name' | 'type' | 'duration' | 'owner' | 'progress' | 'notes' | 'predecessors';
 
 export interface EditingCell {
   taskId: string;
@@ -44,8 +38,7 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   beginEdit: (cell) => set({ editingCell: cell }),
   endEdit: () => set({ editingCell: null }),
 
-  toggleShowCritical: () =>
-    set((state) => ({ showCritical: !state.showCritical })),
+  toggleShowCritical: () => set((state) => ({ showCritical: !state.showCritical })),
 
   showNotice: (message) => {
     if (noticeTimer !== null) clearTimeout(noticeTimer);

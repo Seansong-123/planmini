@@ -190,8 +190,7 @@ export function moveSubtree(
     return { ok: false, error: '不能移动到自己的子任务' };
   }
   const sourceHeight = maxSubtreeDepth(tasks, sourceId);
-  const newParentId =
-    position === 'inside' ? targetId : target.parentId;
+  const newParentId = position === 'inside' ? targetId : target.parentId;
   const targetDepth =
     position === 'inside' ? taskDepth(tasks, targetId) + 1 : taskDepth(tasks, targetId);
   // 移动后最深处 = 新落点层 + (子树高度 - 1)

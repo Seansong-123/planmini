@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { projectRepository } from '../../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
@@ -30,7 +30,10 @@ function row(wbs: string): HTMLElement {
   return screen.getByTestId(`wbs-row-${wbs}`);
 }
 
-function key(keyName: string, mods: { ctrl?: boolean; shift?: boolean; meta?: boolean } = {}): void {
+function key(
+  keyName: string,
+  mods: { ctrl?: boolean; shift?: boolean; meta?: boolean } = {},
+): void {
   fireEvent.keyDown(window, {
     key: keyName,
     ctrlKey: mods.ctrl ?? false,
@@ -275,9 +278,7 @@ describe('状态栏（M3-4）', () => {
     expect(screen.getByTestId('statusbar-tasks').textContent).toBe('任务 3');
     // 主链 5 天 + 汇合 1 天：01-05..01-09 与 01-12，共 6 个工作日
     expect(screen.getByTestId('statusbar-duration').textContent).toBe('总工期 6 工作日');
-    expect(screen.getByTestId('statusbar-range').textContent).toBe(
-      '2026-01-05 → 2026-01-12',
-    );
+    expect(screen.getByTestId('statusbar-range').textContent).toBe('2026-01-05 → 2026-01-12');
     expect(screen.getByTestId('statusbar-critical').textContent).toBe('关键 2');
   });
 

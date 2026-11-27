@@ -74,9 +74,7 @@ describe('useWbsStructure 新增', () => {
     await load({ tasks: [{ id: 'a', name: '任务一' }] });
     const { result } = renderHook(() => useWbsStructure());
     const newId = actCall(() => result.current.addTaskAfter('a', 'milestone'));
-    const inserted = useProjectStore
-      .getState()
-      .project?.tasks.find((t) => t.id === newId);
+    const inserted = useProjectStore.getState().project?.tasks.find((t) => t.id === newId);
     expect(inserted?.type).toBe('milestone');
     expect(inserted?.duration).toBe(0);
   });

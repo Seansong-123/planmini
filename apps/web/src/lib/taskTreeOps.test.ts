@@ -60,11 +60,7 @@ function makeTasks(specs: Array<Partial<Task> & { id: string }>): Task[] {
 
 describe('insertSiblingAfter / insertChild', () => {
   it('插入到目标同级之后并重编号', () => {
-    const tasks = makeTasks([
-      { id: 'a' },
-      { id: 'b' },
-      { id: 'c' },
-    ]);
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
     const next = insertSiblingAfter(tasks, 'a', task({ id: 'x' }));
     expect(next.map((t) => t.id)).toEqual(['a', 'x', 'b', 'c']);
     expect(next.find((t) => t.id === 'x')?.order).toBe(1);
@@ -99,11 +95,7 @@ describe('insertSiblingAfter / insertChild', () => {
 
 describe('层级深度', () => {
   it('taskDepth 根级为 1，逐级递增', () => {
-    const tasks = makeTasks([
-      { id: 'a' },
-      { id: 'b', parentId: 'a' },
-      { id: 'c', parentId: 'b' },
-    ]);
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b', parentId: 'a' }, { id: 'c', parentId: 'b' }]);
     expect(taskDepth(tasks, 'a')).toBe(1);
     expect(taskDepth(tasks, 'b')).toBe(2);
     expect(taskDepth(tasks, 'c')).toBe(3);
@@ -114,12 +106,7 @@ describe('层级深度', () => {
 });
 
 describe('indent / outdent', () => {
-  const tree = (): Task[] =>
-    makeTasks([
-      { id: 'a' },
-      { id: 'b' },
-      { id: 'c' },
-    ]);
+  const tree = (): Task[] => makeTasks([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
 
   it('Tab 降级：第 2 个任务成为第 1 个的子节点，WBS 变 1/1.1/2', () => {
     const result = indentTask(tree(), 'b');
@@ -171,11 +158,7 @@ describe('indent / outdent', () => {
   });
 
   it('Shift+Tab 升级：插到父节点之后', () => {
-    const tasks = makeTasks([
-      { id: 'a' },
-      { id: 'b', parentId: 'a' },
-      { id: 'c', parentId: 'a' },
-    ]);
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b', parentId: 'a' }, { id: 'c', parentId: 'a' }]);
     const result = outdentTask(tasks, 'b');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -232,21 +215,14 @@ describe('拖拽移动', () => {
   });
 
   it('放到目标内部成为最后一个子任务', () => {
-    const tasks = makeTasks([
-      { id: 'p' },
-      { id: 'c1', parentId: 'p' },
-      { id: 'x' },
-    ]);
+    const tasks = makeTasks([{ id: 'p' }, { id: 'c1', parentId: 'p' }, { id: 'x' }]);
     const result = moveSubtree(tasks, 'x', 'p', 'inside');
     if (!result.ok) throw new Error(result.error);
     expect(childrenOf(result.value, 'p').map((t) => t.id)).toEqual(['c1', 'x']);
   });
 
   it('不能移动到自己的后代', () => {
-    const tasks = makeTasks([
-      { id: 'a' },
-      { id: 'b', parentId: 'a' },
-    ]);
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b', parentId: 'a' }]);
     expect(moveSubtree(tasks, 'a', 'b', 'inside').ok).toBe(false);
     expect(moveSubtree(tasks, 'a', 'b', 'before').ok).toBe(false);
   });
@@ -304,12 +280,8 @@ describe('复制与粘贴', () => {
     expect(indexPasted).toBe(indexB + 1);
     // 子树内依赖被重映射到新 ID
     const originalIds = new Set(tasks.map((t) => t.id));
-    const pastedIds = new Set(
-      result.tasks.filter((t) => !originalIds.has(t.id)).map((t) => t.id),
-    );
-    const mapped = result.dependencies.filter(
-      (dep) => !['d1', 'd2', 'd3'].includes(dep.id),
-    );
+    const pastedIds = new Set(result.tasks.filter((t) => !originalIds.has(t.id)).map((t) => t.id));
+    const mapped = result.dependencies.filter((dep) => !['d1', 'd2', 'd3'].includes(dep.id));
     expect(mapped).toHaveLength(1);
     expect(pastedIds.has(mapped[0]!.predecessorId)).toBe(true);
     expect(pastedIds.has(mapped[0]!.successorId)).toBe(true);

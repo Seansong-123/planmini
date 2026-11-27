@@ -9,11 +9,7 @@ import { useProjectStore } from '../store/projectStore';
 import { useUiStore, type EditingCell, type EditableField } from '../store/uiStore';
 import { applyPredecessors } from '../lib/dependencyOps';
 import { parsePredecessorText } from '../lib/predecessorText';
-import {
-  validateDuration,
-  validateName,
-  validateProgress,
-} from '../lib/taskFieldValidation';
+import { validateDuration, validateName, validateProgress } from '../lib/taskFieldValidation';
 import { newId } from '../lib/id';
 
 export interface WbsEditingApi {
@@ -26,20 +22,18 @@ function findTask(taskId: string) {
   const task = state.project?.tasks.find((t) => t.id === taskId);
   const scheduled = state.schedule?.byId[taskId];
   if (!state.project || !state.schedule || !task || !scheduled) return null;
-  return { state, project: state.project, task, scheduled };
+  const { project, schedule } = state;
+  return { state, project, schedule, task, scheduled };
 }
 
-function commitPredecessors(
-  cell: EditingCell,
-  raw: string,
-): string | null {
+function commitPredecessors(cell: EditingCell, raw: string): string | null {
   const context = findTask(cell.taskId);
   if (!context) return '任务不存在';
   const parsed = parsePredecessorText(raw);
   if (parsed === null) return '语法非法，应为 WBS+类型+滞后，如 1FS+0; 2SS+1';
   const wbsToId = new Map<string, string>();
   const summaryIds = new Set<string>();
-  for (const scheduled of context.state.schedule.tasks) {
+  for (const scheduled of context.schedule.tasks) {
     wbsToId.set(scheduled.wbs, scheduled.id);
     if (scheduled.isSummary) summaryIds.add(scheduled.id);
   }

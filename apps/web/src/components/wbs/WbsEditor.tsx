@@ -14,7 +14,6 @@ import { WbsToolbar } from './WbsToolbar';
 
 export function WbsEditor() {
   const structure = useWbsStructure();
-  const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const projectTasks = useProjectStore((state) => state.project?.tasks);
   const notice = useUiStore((state) => state.notice);
   const clearNotice = useUiStore((state) => state.clearNotice);
@@ -59,9 +58,7 @@ export function WbsEditor() {
         </div>
       ) : null}
       {tasks.length === 0 ? (
-        <EmptyProjectGuide
-          onAddFirstTask={() => structure.addTaskAfter(null)}
-        />
+        <EmptyProjectGuide onAddFirstTask={() => structure.addTaskAfter(null)} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <WbsTable />

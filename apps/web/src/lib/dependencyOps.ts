@@ -7,8 +7,7 @@ import type { Dependency } from '@planmini/core';
 import { findDependencyCycle, type ParsedPredecessor } from './predecessorText';
 
 export type DependencyValidationResult =
-  | { ok: true; dependencies: Dependency[] }
-  | { ok: false; error: string };
+  { ok: true; dependencies: Dependency[] } | { ok: false; error: string };
 
 export interface ApplyPredecessorsParams {
   taskId: string;
