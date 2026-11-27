@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@planmini/core": "workspace:*",
+    "@planmini/exporter": "workspace:*",
     "@planmini/importer": "workspace:^",
     "@tanstack/react-virtual": "^3.14.28",
     "dexie": "^4.4.7",

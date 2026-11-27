@@ -1,6 +1,6 @@
 /**
- * 项目编辑页顶部栏（主文档 12.3 M2-4 / 2.2）。
- * 返回、项目名、保存状态、撤销/重做、导入 JSON、导出 JSON、导出 Excel 占位。
+ * 项目编辑页顶部栏（主文档 12.3 M2-4 / 2.2 / 12.7 M6-3）。
+ * 返回、项目名、保存状态、撤销/重做、导入 JSON、导出 JSON、导出 Excel 下拉菜单。
  * 导入 JSON 与导出均按「导入为新项目 / 导出完整 Project」实现。
  */
 import { useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import { projectRepository } from '../../db/projectRepository';
 import { downloadJson, sanitizeFileName } from '../../lib/download';
 import { readFileText } from '../../lib/fileReader';
 import { buildProjectFile, parseProjectFile, ProjectFileError } from '../../lib/projectFile';
+import { ExportMenu } from './ExportMenu';
 
 const SAVE_STATUS_LABEL: Record<SaveStatus, string> = {
   saved: '已保存',
@@ -116,15 +117,7 @@ export function TopBar({ onOpenSettings, onOpenImport }: TopBarProps) {
         >
           导出 JSON
         </button>
-        <button
-          type="button"
-          className="cursor-not-allowed rounded border border-slate-200 px-3 py-1.5 text-sm text-slate-400"
-          disabled
-          title="导出 Excel 将在 M6 提供"
-          data-testid="topbar-export-excel"
-        >
-          导出 Excel
-        </button>
+        <ExportMenu />
         {onOpenImport ? (
           <button
             type="button"

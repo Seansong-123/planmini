@@ -54,7 +54,11 @@ describe('ProjectEditorPage', () => {
     expect(screen.getByTestId('statusbar')).toBeTruthy();
     expect(screen.getByTestId('topbar-back')).toBeTruthy();
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');
-    expect((screen.getByTestId('topbar-export-excel') as HTMLButtonElement).disabled).toBe(true);
+    // M6-3：导出 Excel 已可用，点击展开标准/飞书兼容下拉菜单
+    expect((screen.getByTestId('topbar-export-excel') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByTestId('topbar-export-excel'));
+    expect(screen.getByTestId('export-excel-standard')).toBeTruthy();
+    expect(screen.getByTestId('export-excel-feishu')).toBeTruthy();
   });
 
   it('项目不存在时显示未找到', async () => {
