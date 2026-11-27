@@ -17,6 +17,7 @@
     "seed:sample": "node scripts/seed-sample.ts",
     "demo:sample": "node scripts/demo-sample.ts",
     "gen:icons": "node scripts/generate-pwa-icons.ts",
+    "gen:sample": "vitest run --config scripts/vitest.gen-sample.config.ts",
     "check:offline": "node scripts/offline-check.ts",
     "format": "prettier --write .",
     "perf": "node scripts/perf-benchmark.ts"

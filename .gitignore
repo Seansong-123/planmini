@@ -19,3 +19,6 @@ playwright-report
 
 # reports keep tracked; only temp files ignored
 docs/reports/*.tmp
+
+# release archive (M8-3)：zip 不入 git，打包命令见 README
+release
