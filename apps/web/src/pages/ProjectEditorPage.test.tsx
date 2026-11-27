@@ -40,13 +40,15 @@ async function createAndRenderEditor(name: string): Promise<string> {
 }
 
 describe('ProjectEditorPage', () => {
-  it('加载项目并显示顶部栏骨架', async () => {
+  it('加载项目并显示顶部栏骨架与 WBS 表', async () => {
     await createAndRenderEditor('编辑页项目');
     expect(await screen.findByTestId('topbar-project-name')).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByTestId('topbar-project-name').textContent).toBe('编辑页项目');
     });
-    expect(screen.getByTestId('editor-placeholder')).toBeTruthy();
+    // M3 起 WBS 树表替换占位文案；右侧为甘特占位面板
+    expect(screen.getByTestId('wbs-table')).toBeTruthy();
+    expect(screen.getByTestId('gantt-placeholder')).toBeTruthy();
     expect(screen.getByTestId('topbar-back')).toBeTruthy();
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');
     expect((screen.getByTestId('topbar-export-excel') as HTMLButtonElement).disabled).toBe(true);
@@ -72,7 +74,7 @@ describe('ProjectEditorPage', () => {
     resetProjectStoreForTests();
     renderEditor(id);
     // 等编辑页就绪（loadProject 完成后再修改，避免覆盖竞态）
-    await screen.findByTestId('editor-placeholder');
+    await screen.findByTestId('wbs-table');
     useProjectStore.getState().updateProject((draft) => {
       draft.name = '已改名项目';
     }, '改名');

@@ -12,6 +12,7 @@
   "dependencies": {
     "@planmini/core": "workspace:*",
     "@planmini/importer": "workspace:^",
+    "@tanstack/react-virtual": "^3.14.28",
     "dexie": "^4.4.7",
     "immer": "^11.2.13",
     "nanoid": "^6.0.2",

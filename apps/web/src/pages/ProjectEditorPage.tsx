@@ -1,6 +1,6 @@
 /**
- * 项目编辑页（M2 骨架）。
- * 顶部栏（返回/项目名/保存状态/撤销重做/导入导出/项目设置）+ WBS 占位；M3 接入树表。
+ * 项目编辑页（M3）。
+ * 顶部栏 + 主工作区（左 WBS 树表 / 右甘特占位面板）；工具栏与状态栏在 M3-3/M3-4 接入。
  */
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { useAutosave } from '../hooks/useAutosave';
 import { TopBar } from '../components/layout/TopBar';
 import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
 import { ImportWizard } from '../components/import/ImportWizard';
+import { WbsTable } from '../components/wbs/WbsTable';
 
 export function ProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -49,14 +50,22 @@ export function ProjectEditorPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex h-screen flex-col">
       <TopBar
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenImport={() => setImportOpen(true)}
       />
-      <p className="px-6 py-8 text-sm text-slate-500" data-testid="editor-placeholder">
-        WBS 树表将在后续里程碑提供，当前可使用顶部「导出 JSON」备份项目。
-      </p>
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1">
+          <WbsTable />
+        </div>
+        <aside
+          className="flex w-80 shrink-0 items-center justify-center border-l border-slate-200 bg-white text-sm text-slate-400"
+          data-testid="gantt-placeholder"
+        >
+          甘特图将在 M4 提供
+        </aside>
+      </div>
       <ProjectSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ImportWizard open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
