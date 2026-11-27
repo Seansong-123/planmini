@@ -2,7 +2,7 @@
 
 ## M0 工程脚手架
 - [ ] M0-0 仓库初始化与交接物料落位
-- [ ] M0-1 初始化 pnpm workspace + Vite React TS + packages
+- [x] M0-1 初始化 pnpm workspace + Vite React TS + packages
 - [ ] M0-2 应用壳、路由、Tailwind
 - [ ] M0-3 质量脚本与协作文档
 
