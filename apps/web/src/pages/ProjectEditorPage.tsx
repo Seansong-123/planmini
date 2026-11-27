@@ -8,12 +8,14 @@ import { closeProject, useProjectStore } from '../store/projectStore';
 import { useAutosave } from '../hooks/useAutosave';
 import { TopBar } from '../components/layout/TopBar';
 import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
+import { ImportWizard } from '../components/import/ImportWizard';
 
 export function ProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
   const loadStatus = useProjectStore((state) => state.loadStatus);
   const projectName = useProjectStore((state) => state.project?.name ?? null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -45,11 +47,15 @@ export function ProjectEditorPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <TopBar onOpenSettings={() => setSettingsOpen(true)} />
+      <TopBar
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenImport={() => setImportOpen(true)}
+      />
       <p className="px-6 py-8 text-sm text-slate-500" data-testid="editor-placeholder">
         WBS 树表将在后续里程碑提供，当前可使用顶部「导出 JSON」备份项目。
       </p>
       <ProjectSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ImportWizard open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );
 }

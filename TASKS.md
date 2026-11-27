@@ -20,7 +20,7 @@
 - [x] M2-3 项目列表页与新建项目
 - [x] M2-4 自动保存 + JSON 导入/导出
 - [x] M2-5 项目设置抽屉（日历编辑）
-- [ ] M2-6 本地项目文件导入（MS Project XML / Excel）
+- [x] M2-6 本地项目文件导入（MS Project XML / Excel）
 
 ## M3 WBS 树表编辑
 - [ ] M3-1 WBS 表只读渲染 + 虚拟滚动

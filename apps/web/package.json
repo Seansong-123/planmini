@@ -21,6 +21,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "exceljs": "^4.4.0",
     "fake-indexeddb": "^6.2.8"
   }
 }

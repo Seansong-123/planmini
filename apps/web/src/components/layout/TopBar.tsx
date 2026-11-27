@@ -26,9 +26,10 @@ const SAVE_STATUS_CLASS: Record<SaveStatus, string> = {
 
 interface TopBarProps {
   onOpenSettings?(): void;
+  onOpenImport?(): void;
 }
 
-export function TopBar({ onOpenSettings }: TopBarProps) {
+export function TopBar({ onOpenSettings, onOpenImport }: TopBarProps) {
   const navigate = useNavigate();
   const projectName = useProjectStore((state) => state.project?.name ?? '');
   const saveStatus = useProjectStore((state) => state.saveStatus);
@@ -130,6 +131,16 @@ export function TopBar({ onOpenSettings }: TopBarProps) {
         >
           导出 Excel
         </button>
+        {onOpenImport ? (
+          <button
+            type="button"
+            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+            onClick={onOpenImport}
+            data-testid="topbar-import-project"
+          >
+            导入项目
+          </button>
+        ) : null}
         {onOpenSettings ? (
           <button
             type="button"

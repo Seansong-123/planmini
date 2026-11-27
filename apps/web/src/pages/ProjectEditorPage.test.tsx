@@ -57,6 +57,12 @@ describe('ProjectEditorPage', () => {
     expect(await screen.findByTestId('project-not-found')).toBeTruthy();
   });
 
+  it('顶部「导入项目」按钮打开导入向导', async () => {
+    await createAndRenderEditor('编辑页项目');
+    fireEvent.click(await screen.findByTestId('topbar-import-project'));
+    expect(await screen.findByTestId('import-file-input')).toBeTruthy();
+  });
+
   it('修改后自动保存写回 IndexedDB', async () => {
     const id = await useProjectStore.getState().createProject({
       name: '自动保存项目',
