@@ -19,7 +19,14 @@ interface GanttRowProps {
   onSelect(taskId: string): void;
 }
 
-export function GanttRow({ task, selected, timeline, criticalVisible, style, onSelect }: GanttRowProps) {
+export function GanttRow({
+  task,
+  selected,
+  timeline,
+  criticalVisible,
+  style,
+  onSelect,
+}: GanttRowProps) {
   return (
     <div
       data-testid={`gantt-row-${task.wbs}`}
@@ -33,7 +40,12 @@ export function GanttRow({ task, selected, timeline, criticalVisible, style, onS
       }}
       onClick={() => onSelect(task.id)}
     >
-      <GanttBar task={task} timeline={timeline} selected={selected} criticalVisible={criticalVisible} />
+      <GanttBar
+        task={task}
+        timeline={timeline}
+        selected={selected}
+        criticalVisible={criticalVisible}
+      />
     </div>
   );
 }

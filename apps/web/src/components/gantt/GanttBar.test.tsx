@@ -20,7 +20,9 @@ const RGB_MILESTONE = 'rgb(55, 65, 81)';
 
 describe('GanttBar 普通任务条', () => {
   it('颜色 #2F6BFF、圆角 3px、高 18px、x/宽与日期一致', () => {
-    render(<GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible />);
+    render(
+      <GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible />,
+    );
     const bar = screen.getByTestId('gantt-bar-t1');
     expect(bar.style.left).toBe('224px'); // 2026-01-05 = 轴起 + 7 天 × 32
     expect(bar.style.width).toBe('160px'); // 5 个日历日（01-05..01-09）
@@ -43,20 +45,34 @@ describe('GanttBar 普通任务条', () => {
   });
 
   it('选中任务条描边 2px #1D4ED8', () => {
-    render(<GanttBar task={makeScheduled()} timeline={timeline} selected criticalVisible={false} />);
+    render(
+      <GanttBar task={makeScheduled()} timeline={timeline} selected criticalVisible={false} />,
+    );
     expect(screen.getByTestId('gantt-bar-t1').style.border).toContain(RGB_SELECTED_BORDER);
     expect(screen.getByTestId('gantt-bar-t1').style.border).toContain('2px');
   });
 
   it('进度填充宽度 = 进度百分比', () => {
     render(
-      <GanttBar task={makeScheduled({ progress: 40 })} timeline={timeline} selected={false} criticalVisible={false} />,
+      <GanttBar
+        task={makeScheduled({ progress: 40 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
     );
     expect(screen.getByTestId('gantt-progress-t1').style.width).toBe('40%');
   });
 
   it('进度 0 不渲染填充层', () => {
-    render(<GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible={false} />);
+    render(
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
     expect(screen.queryByTestId('gantt-progress-t1')).toBeNull();
   });
 });
@@ -69,7 +85,9 @@ describe('GanttBar 摘要括号条', () => {
       start: '2026-01-05',
       finish: '2026-01-14',
     });
-    render(<GanttBar task={summary} timeline={timeline} selected={false} criticalVisible={false} />);
+    render(
+      <GanttBar task={summary} timeline={timeline} selected={false} criticalVisible={false} />,
+    );
     const bar = screen.getByTestId('gantt-bar-s1');
     expect(bar.style.height).toBe('8px');
     expect(bar.style.top).toBe('12px');
@@ -89,7 +107,13 @@ describe('GanttBar 里程碑菱形', () => {
   it('18×18、旋转 45°、普通深灰 / 关键红', () => {
     const { rerender } = render(
       <GanttBar
-        task={makeScheduled({ id: 'm1', type: 'milestone', duration: 0, start: '2026-02-09', finish: '2026-02-09' })}
+        task={makeScheduled({
+          id: 'm1',
+          type: 'milestone',
+          duration: 0,
+          start: '2026-02-09',
+          finish: '2026-02-09',
+        })}
         timeline={timeline}
         selected={false}
         criticalVisible={false}

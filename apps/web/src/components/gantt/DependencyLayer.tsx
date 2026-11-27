@@ -25,7 +25,13 @@ interface DependencyLayerProps {
   showCritical: boolean;
 }
 
-export function DependencyLayer({ timeline, height, boxes, dependencies, showCritical }: DependencyLayerProps) {
+export function DependencyLayer({
+  timeline,
+  height,
+  boxes,
+  dependencies,
+  showCritical,
+}: DependencyLayerProps) {
   const geometries = useMemo(() => {
     const links = [];
     for (const dep of dependencies) {

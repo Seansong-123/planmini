@@ -18,9 +18,7 @@ import type { RefObject } from 'react';
 const FIXTURE_PATH = '../../../../../fixtures/large-project-1000.json';
 
 function loadFixture(): Project {
-  return JSON.parse(
-    readFileSync(new URL(FIXTURE_PATH, import.meta.url), 'utf8'),
-  ) as Project;
+  return JSON.parse(readFileSync(new URL(FIXTURE_PATH, import.meta.url), 'utf8')) as Project;
 }
 
 let largeProjectId = '';
@@ -35,7 +33,11 @@ beforeEach(async () => {
     startDate: fixture.startDate,
     calendar: fixture.calendar,
   });
-  await projectRepository.update({ ...created, tasks: fixture.tasks, dependencies: fixture.dependencies });
+  await projectRepository.update({
+    ...created,
+    tasks: fixture.tasks,
+    dependencies: fixture.dependencies,
+  });
   largeProjectId = created.id;
 });
 
@@ -118,12 +120,12 @@ describe('GanttChart 1,000 任务虚拟渲染', () => {
     // 窗口行仍是小集合
     expect(document.querySelectorAll('[data-testid^="gantt-row-"]').length).toBeLessThan(60);
     // 窗口已移动到中段（不在最前 60 行的任务集合内）
-    const ids = Array.from(document.querySelectorAll('[data-testid^="gantt-row-"]')).map(
-      (el) => el.getAttribute('data-task-id'),
+    const ids = Array.from(document.querySelectorAll('[data-testid^="gantt-row-"]')).map((el) =>
+      el.getAttribute('data-task-id'),
     );
     expect(ids).not.toContain('g1-t1');
-    expect(ids.some((id) => id?.startsWith('g4') || id?.startsWith('g5') || id?.startsWith('g6'))).toBe(
-      true,
-    );
+    expect(
+      ids.some((id) => id?.startsWith('g4') || id?.startsWith('g5') || id?.startsWith('g6')),
+    ).toBe(true);
   });
 });

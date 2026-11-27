@@ -72,7 +72,9 @@ function xOf(t: ReturnType<typeof buildTimeline>, date: string): number {
   const idx = Math.max(
     0,
     Math.min(
-      Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${t.axisStart}T12:00:00Z`)) / 86400000),
+      Math.round(
+        (Date.parse(`${date}T12:00:00Z`) - Date.parse(`${t.axisStart}T12:00:00Z`)) / 86400000,
+      ),
       t.dayCount,
     ),
   );

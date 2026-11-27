@@ -89,7 +89,10 @@ function routeOrthogonal(
 }
 
 /** 计算多条依赖的正交折线；同前驱同侧出边依次错开 4px */
-export function computeLinkGeometries(links: LinkInput[], criticalVisible: boolean): LinkGeometry[] {
+export function computeLinkGeometries(
+  links: LinkInput[],
+  criticalVisible: boolean,
+): LinkGeometry[] {
   const counters = new Map<string, number>();
   return links.map((link) => {
     const exitRight = exitIsRight(link.dep.type);

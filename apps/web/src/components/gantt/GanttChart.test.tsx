@@ -89,13 +89,9 @@ describe('GanttChart 标准算例渲染（M4-2/M4-3）', () => {
     expect(screen.getByTestId('gantt-bar-t1').style.backgroundColor).toBe(RGB_CRITICAL);
     expect(screen.getByTestId('gantt-bar-t6').style.backgroundColor).toBe(RGB_NORMAL);
     expect(screen.getByTestId('gantt-milestone-t5')).toBeTruthy();
-    expect(screen.getByTestId('gantt-link-d1').getAttribute('stroke')).toBe(
-      COLOR_LINK_CRITICAL,
-    );
+    expect(screen.getByTestId('gantt-link-d1').getAttribute('stroke')).toBe(COLOR_LINK_CRITICAL);
     // d5: t3(关键) → t6(非关键) → 普通灰
-    expect(screen.getByTestId('gantt-link-d5').getAttribute('stroke')).toBe(
-      COLOR_LINK_NORMAL,
-    );
+    expect(screen.getByTestId('gantt-link-d5').getAttribute('stroke')).toBe(COLOR_LINK_NORMAL);
     expect(screen.getByTestId('gantt-today-line')).toBeTruthy();
     expect(screen.getByTestId('gantt-header')).toBeTruthy();
   });
@@ -215,7 +211,17 @@ describe('GanttChart 缩放锚点（Ctrl+滚轮日期不跳）', () => {
     void scrollTopStub;
     const scrollLeftStub = stubScrollLeft(ganttScroll, 80);
     ganttScroll.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, right: 1024, bottom: 512, width: 1024, height: 512, x: 0, y: 0, toJSON: () => undefined }) as DOMRect;
+      ({
+        left: 0,
+        top: 0,
+        right: 1024,
+        bottom: 512,
+        width: 1024,
+        height: 512,
+        x: 0,
+        y: 0,
+        toJSON: () => undefined,
+      }) as DOMRect;
 
     act(() => {
       useUiStore.getState().setZoomLevel('week');
@@ -249,9 +255,7 @@ describe('GanttChart 缩放锚点（Ctrl+滚轮日期不跳）', () => {
     const weekT = buildTimeline(VIEW.viewStart, VIEW.viewEnd, 'week');
     const centerDate = dateForX(dayT, 2000 + 1024 / 2);
     await waitFor(() => {
-      expect(scrollLeftStub.get()).toBe(
-        Math.max(0, xForDate(weekT, centerDate) - 1024 / 2),
-      );
+      expect(scrollLeftStub.get()).toBe(Math.max(0, xForDate(weekT, centerDate) - 1024 / 2));
     });
   });
 });

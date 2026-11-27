@@ -4,7 +4,11 @@
  * 复制剪贴板见 clipboard.ts（模块级，不进 store）。
  */
 import { create } from 'zustand';
-import { PANEL_DEFAULT_WIDTH, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '../components/layout/layoutConstants';
+import {
+  PANEL_DEFAULT_WIDTH,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+} from '../components/layout/layoutConstants';
 import type { GanttZoom } from '../lib/ganttZoom';
 
 /** 行内可编辑字段（与 wbsColumns 的 editable 标记配合） */

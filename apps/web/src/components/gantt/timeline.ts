@@ -227,7 +227,11 @@ function computeDayOffsets(axisStart: ISODate, dayCount: number, zoom: GanttZoom
 }
 
 /** 构建时间轴（纯函数；月/季缩放的轴起点对齐到当月/当季第一天） */
-export function buildTimeline(viewStart: ISODate, viewEnd: ISODate, zoom: GanttZoom): GanttTimeline {
+export function buildTimeline(
+  viewStart: ISODate,
+  viewEnd: ISODate,
+  zoom: GanttZoom,
+): GanttTimeline {
   const axisStart = startOfUnit(zoom, viewStart);
   const afterEnd = nextUnit(zoom, startOfUnit(zoom, viewEnd));
   const dayCount = Math.max(daysBetween(axisStart, afterEnd), 1);

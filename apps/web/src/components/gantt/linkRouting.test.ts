@@ -43,7 +43,10 @@ describe('computeLinkGeometries 端点与折线', () => {
 
   it('同一前驱两条 FS 出边：第二条错开 4px', () => {
     const other = box(100, 200, 80);
-    const geoms = computeLinkGeometries([input('FS', FROM, TO, 'd1'), input('FS', FROM, other, 'd2')], false);
+    const geoms = computeLinkGeometries(
+      [input('FS', FROM, TO, 'd1'), input('FS', FROM, other, 'd2')],
+      false,
+    );
     expect(geoms[0]?.points).toContain('200,16 216,16');
     expect(geoms[1]?.points).toContain('200,16 220,16');
   });

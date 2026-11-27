@@ -138,7 +138,9 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
     const previous = prevTimelineRef.current;
     if (!el || !timeline || !previous) return;
     const offsetX = anchor ? anchor.offsetX : el.clientWidth / 2;
-    const anchorDate = anchor ? anchor.date : dateForX(previous, el.scrollLeft + el.clientWidth / 2);
+    const anchorDate = anchor
+      ? anchor.date
+      : dateForX(previous, el.scrollLeft + el.clientWidth / 2);
     el.scrollLeft = Math.max(0, xForDate(timeline, anchorDate) - offsetX);
   }, [timeline, zoomLevel]);
 
@@ -188,7 +190,7 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
     for (const item of virtualItems) {
       const task = rows[item.index];
       if (!task) continue;
-      const midY = (item.start - GANTT_HEADER_HEIGHT) + GANTT_ROW_HEIGHT / 2;
+      const midY = item.start - GANTT_HEADER_HEIGHT + GANTT_ROW_HEIGHT / 2;
       const critical = showCritical && task.isCritical;
       if (task.type === 'milestone') {
         const center = milestoneCenterX(timeline, task.start);
@@ -215,15 +217,30 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
         style={{ height: TOOLBAR_HEIGHT }}
         data-testid="gantt-legend"
       >
-        <LegendSwatch testId="gantt-legend-normal" color={COLOR_BAR_NORMAL} shape="bar" label="普通任务" />
-        <LegendSwatch testId="gantt-legend-critical" color={COLOR_BAR_CRITICAL} shape="bar" label="关键任务" />
+        <LegendSwatch
+          testId="gantt-legend-normal"
+          color={COLOR_BAR_NORMAL}
+          shape="bar"
+          label="普通任务"
+        />
+        <LegendSwatch
+          testId="gantt-legend-critical"
+          color={COLOR_BAR_CRITICAL}
+          shape="bar"
+          label="关键任务"
+        />
         <LegendSwatch
           testId="gantt-legend-milestone"
           color={COLOR_MILESTONE_NORMAL}
           shape="diamond"
           label="里程碑"
         />
-        <LegendSwatch testId="gantt-legend-summary" color={COLOR_SUMMARY} shape="summary" label="摘要" />
+        <LegendSwatch
+          testId="gantt-legend-summary"
+          color={COLOR_SUMMARY}
+          shape="summary"
+          label="摘要"
+        />
       </div>
       <div ref={rightScrollRef} className="min-h-0 flex-1 overflow-auto" data-testid="gantt-scroll">
         <div style={{ width: timeline.totalWidth }}>

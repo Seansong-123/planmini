@@ -27,7 +27,9 @@ function HeaderTier({ cells, height, testId, cellTestId, borderColor }: TierProp
           className="absolute top-0 flex h-full items-center overflow-hidden border-r"
           style={{ left: cell.x, width: cell.width, borderColor }}
         >
-          {cell.label ? <span className="whitespace-nowrap px-1 leading-none">{cell.label}</span> : null}
+          {cell.label ? (
+            <span className="whitespace-nowrap px-1 leading-none">{cell.label}</span>
+          ) : null}
         </div>
       ))}
     </div>

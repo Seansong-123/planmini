@@ -68,7 +68,6 @@ function buildProject(): {
 
   for (let g = 0; g < GROUPS; g++) {
     const groupId = `g${g + 1}`;
-    const groupStart = iso(nthWorkingDate(g * GROUP_STAGGER_WORKDAYS));
     tasks.push({
       id: groupId,
       parentId: null,
@@ -144,4 +143,6 @@ const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
 mkdirSync(outDir, { recursive: true });
 const outPath = join(outDir, 'large-project-1000.json');
 writeFileSync(outPath, `${JSON.stringify(fixture, null, 2)}\n`, 'utf8');
-console.log(`已生成 ${outPath}：任务 ${tasks.length}，依赖 ${dependencies.length}，末组完成 ${lastFinish}`);
+console.log(
+  `已生成 ${outPath}：任务 ${tasks.length}，依赖 ${dependencies.length}，末组完成 ${lastFinish}`,
+);

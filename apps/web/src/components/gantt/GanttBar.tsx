@@ -47,9 +47,17 @@ function SummaryBracket({ task, timeline }: Pick<GanttBarProps, 'task' | 'timeli
       data-task-id={task.id}
       title={task.name}
       className="absolute"
-      style={{ left: rect.x, width: Math.max(rect.width, 8), top: SUMMARY_TOP, height: GANTT_SUMMARY_HEIGHT }}
+      style={{
+        left: rect.x,
+        width: Math.max(rect.width, 8),
+        top: SUMMARY_TOP,
+        height: GANTT_SUMMARY_HEIGHT,
+      }}
     >
-      <div className="absolute left-0 right-0 top-0" style={{ height: 2, backgroundColor: COLOR_SUMMARY }} />
+      <div
+        className="absolute left-0 right-0 top-0"
+        style={{ height: 2, backgroundColor: COLOR_SUMMARY }}
+      />
       <div className="absolute left-0" style={triangle} />
       <div className="absolute right-0" style={triangle} />
     </div>
