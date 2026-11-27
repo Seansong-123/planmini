@@ -30,6 +30,7 @@ export interface GanttDragPreview {
 /** 最小指针事件面（React.PointerEvent 与测试合成对象都满足） */
 export interface DragPointerLike {
   clientX: number;
+  clientY: number;
   pointerId: number;
   currentTarget: EventTarget | null;
 }

@@ -36,6 +36,8 @@ interface UiStoreState {
   leftPanelWidth: number;
   /** 任务详情抽屉当前任务 ID（null = 关闭；UI 状态不进撤销历史） */
   detailTaskId: string | null;
+  /** 当前选中的依赖箭头 ID（null = 无；Delete 删除依赖用） */
+  selectedDependencyId: string | null;
   beginEdit(cell: EditingCell): void;
   endEdit(): void;
   toggleShowCritical(): void;
@@ -44,6 +46,8 @@ interface UiStoreState {
   /** 打开任务详情抽屉 */
   openTaskDetail(taskId: string): void;
   closeTaskDetail(): void;
+  /** 选中/取消选中依赖箭头 */
+  selectDependency(depId: string | null): void;
   /** 显示临时提示（如粘贴丢弃依赖），4 秒后自动清除 */
   showNotice(message: string): void;
   clearNotice(): void;
@@ -58,6 +62,7 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   zoomLevel: 'day',
   leftPanelWidth: PANEL_DEFAULT_WIDTH,
   detailTaskId: null,
+  selectedDependencyId: null,
 
   beginEdit: (cell) => set({ editingCell: cell }),
   endEdit: () => set({ editingCell: null }),
@@ -71,6 +76,8 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   openTaskDetail: (taskId) => set({ detailTaskId: taskId }),
 
   closeTaskDetail: () => set({ detailTaskId: null }),
+
+  selectDependency: (depId) => set({ selectedDependencyId: depId }),
 
   showNotice: (message) => {
     if (noticeTimer !== null) clearTimeout(noticeTimer);
@@ -99,5 +106,6 @@ export function resetUiStoreForTests(): void {
     zoomLevel: 'day',
     leftPanelWidth: PANEL_DEFAULT_WIDTH,
     detailTaskId: null,
+    selectedDependencyId: null,
   });
 }

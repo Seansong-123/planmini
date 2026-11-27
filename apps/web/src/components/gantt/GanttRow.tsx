@@ -5,7 +5,7 @@
  */
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { ScheduledTask } from '@planmini/core';
-import { COLOR_ROW_SELECTED, GANTT_ROW_HEIGHT } from './ganttConstants';
+import { COLOR_ROW_LINK_TARGET, COLOR_ROW_SELECTED, GANTT_ROW_HEIGHT } from './ganttConstants';
 import { GanttBar } from './GanttBar';
 import type { DragZone, GanttDragPreview } from './useGanttDrag';
 import type { GanttTimeline } from './timeline';
@@ -28,6 +28,10 @@ interface GanttRowProps {
     zone: DragZone,
     event: ReactPointerEvent<HTMLDivElement>,
   ): void;
+  /** 右端连接点按下开始建依赖（M5-3） */
+  onLinkPointerDown?(task: ScheduledTask, event: ReactPointerEvent<HTMLDivElement>): void;
+  /** 建依赖拖拽悬停的目标行（M5-3，高亮） */
+  linkTarget?: boolean;
 }
 
 export function GanttRow({
@@ -40,6 +44,8 @@ export function GanttRow({
   onOpenDetail,
   dragPreview = null,
   onBarPointerDown,
+  onLinkPointerDown,
+  linkTarget = false,
 }: GanttRowProps) {
   return (
     <div
@@ -50,6 +56,7 @@ export function GanttRow({
         height: GANTT_ROW_HEIGHT,
         cursor: 'pointer',
         ...(selected ? { backgroundColor: COLOR_ROW_SELECTED } : {}),
+        ...(linkTarget && !selected ? { backgroundColor: COLOR_ROW_LINK_TARGET } : {}),
         ...style,
       }}
       onClick={() => onSelect(task.id)}
@@ -62,6 +69,7 @@ export function GanttRow({
         criticalVisible={criticalVisible}
         dragPreview={dragPreview ?? null}
         {...(onBarPointerDown ? { onBarPointerDown } : {})}
+        {...(onLinkPointerDown ? { onLinkPointerDown } : {})}
       />
     </div>
   );

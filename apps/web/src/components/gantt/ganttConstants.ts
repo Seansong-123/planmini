@@ -26,6 +26,8 @@ export const COLOR_BAR_CRITICAL = '#E5484D';
 export const COLOR_BAR_SELECTED = '#1D4ED8';
 /** 选中行高亮 */
 export const COLOR_ROW_SELECTED = '#EAF0FF';
+/** 建依赖拖拽悬停目标行高亮 */
+export const COLOR_ROW_LINK_TARGET = '#DBEAFE';
 /** 进度深色填充（叠加在任务条颜色之上） */
 export const COLOR_PROGRESS_OVERLAY = 'rgba(0, 0, 0, 0.3)';
 /** 摘要条（黑色括号形） */

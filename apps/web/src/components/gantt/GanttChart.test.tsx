@@ -290,3 +290,64 @@ describe('GanttChart 拖拽移动集成（M5-2）', () => {
     expect(store.history.undo[0]?.label).toBe('调整工期');
   });
 });
+
+describe('GanttChart 拖拽建依赖与删除（M5-3）', () => {
+  it('t1 连接点拖到 t3 行松手弹层 → 确认 FS+0 写入并重算', async () => {
+    await seedAndLoad(STANDARD);
+    render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
+    await screen.findByTestId('gantt-bar-t1');
+    fireEvent(
+      screen.getByTestId('gantt-hot-link-out-t1'),
+      new MouseEvent('pointerdown', { clientX: 500, clientY: 16, bubbles: true }),
+    );
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 600, clientY: 80, bubbles: true }));
+    expect(screen.getByTestId('gantt-link-ghost')).toBeTruthy();
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 600, clientY: 80, bubbles: true }));
+    expect(screen.getByTestId('link-edit-popup')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('link-type'), { target: { value: 'SS' } });
+    fireEvent.change(screen.getByTestId('link-lag'), { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('link-confirm'));
+    const deps = useProjectStore.getState().project?.dependencies ?? [];
+    const created = deps.find((dep) => dep.predecessorId === 't1' && dep.successorId === 't3');
+    expect(created?.type).toBe('SS');
+    expect(created?.lag).toBe(2);
+    expect(screen.queryByTestId('link-edit-popup')).toBeNull();
+    expect(useProjectStore.getState().history.undo[0]?.label).toBe('创建依赖');
+    // 后继重算：t3 原开始 01-15（t2 FS）→ SS+2 要求开始 = t1 开始 + 2 工作日 = 01-07，取更晚仍 01-15
+    expect(useProjectStore.getState().schedule?.byId.t3?.start).toBe('2026-01-15');
+  });
+
+  it('成环（t3 拖到 t1）确认被阻止：弹层显示原因、依赖未写入', async () => {
+    await seedAndLoad(STANDARD);
+    render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
+    await screen.findByTestId('gantt-bar-t3');
+    fireEvent(
+      screen.getByTestId('gantt-hot-link-out-t3'),
+      new MouseEvent('pointerdown', { clientX: 500, clientY: 80, bubbles: true }),
+    );
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 600, clientY: 16, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 600, clientY: 16, bubbles: true }));
+    expect(screen.getByTestId('link-edit-popup')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('link-confirm'));
+    expect(screen.getByTestId('link-error').textContent).toContain('环');
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(5);
+  });
+
+  it('点击箭头选中 → Delete 删除依赖', async () => {
+    await seedAndLoad(STANDARD);
+    const leftRef: RefObject<HTMLDivElement> = { current: null };
+    render(
+      <div style={{ display: 'flex', height: 400 }}>
+        <WbsEditor scrollRef={leftRef} />
+        <GanttChart leftScrollRef={leftRef} today="2026-01-15" />
+      </div>,
+    );
+    await screen.findByTestId('gantt-link-d1');
+    const depId = useProjectStore.getState().project?.dependencies[0]?.id as string;
+    fireEvent.pointerDown(screen.getByTestId(`gantt-link-hit-${depId}`));
+    expect(useUiStore.getState().selectedDependencyId).toBe(depId);
+    fireEvent.keyDown(window, { key: 'Delete' });
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(4);
+    expect(useUiStore.getState().selectedDependencyId).toBeNull();
+  });
+});

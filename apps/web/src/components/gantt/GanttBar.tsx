@@ -27,9 +27,12 @@ import type { GanttDragPreview, DragZone } from './useGanttDrag';
 const BAR_TOP = (32 - GANTT_BAR_HEIGHT) / 2;
 const SUMMARY_TOP = (32 - GANTT_SUMMARY_HEIGHT) / 2;
 
-/** 热区宽度（主文档 6.5）：左 10px 接收依赖、右 6px 改工期 */
+/** 热区宽度（主文档 6.5）：左 10px 接收依赖、右 6px 改工期、右 6–14px 拖出依赖 */
 const LINK_IN_ZONE_PX = 10;
 const RESIZE_ZONE_PX = 6;
+const LINK_OUT_ZONE_PX = 8;
+/** link-out 热区最小条宽（与 barHotZone 退化规则一致：≤24px 不设，保证有主体可拖） */
+const LINK_OUT_MIN_BAR_WIDTH = 24;
 
 interface GanttBarProps {
   task: ScheduledTask;
@@ -45,6 +48,8 @@ interface GanttBarProps {
     zone: DragZone,
     event: ReactPointerEvent<HTMLDivElement>,
   ): void;
+  /** 右端「拖出依赖」连接点按下（M5-3）；摘要/窄条不渲染 */
+  onLinkPointerDown?(task: ScheduledTask, event: ReactPointerEvent<HTMLDivElement>): void;
 }
 
 type BarPointerHandler = NonNullable<GanttBarProps['onBarPointerDown']>;
@@ -63,16 +68,26 @@ function previewOffsets(
 
 function HotZones({
   task,
+  barWidth,
   onBarPointerDown,
+  onLinkPointerDown,
 }: {
   task: ScheduledTask;
+  barWidth: number;
   onBarPointerDown: BarPointerHandler;
+  onLinkPointerDown?: NonNullable<GanttBarProps['onLinkPointerDown']> | undefined;
 }) {
   const zoneDown =
     (zone: DragZone) =>
     (event: ReactPointerEvent<HTMLDivElement>): void => {
       event.stopPropagation();
       onBarPointerDown(task, zone, event);
+    };
+  const linkOut =
+    (handler: NonNullable<GanttBarProps['onLinkPointerDown']>) =>
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      event.stopPropagation();
+      handler(task, event);
     };
   return (
     <>
@@ -82,6 +97,19 @@ function HotZones({
         style={{ width: LINK_IN_ZONE_PX, cursor: 'copy', touchAction: 'none' }}
         onPointerDown={zoneDown('body')}
       />
+      {barWidth > LINK_OUT_MIN_BAR_WIDTH && onLinkPointerDown ? (
+        <div
+          data-testid={`gantt-hot-link-out-${task.id}`}
+          className="absolute top-0 h-full"
+          style={{
+            right: RESIZE_ZONE_PX,
+            width: LINK_OUT_ZONE_PX,
+            cursor: 'crosshair',
+            touchAction: 'none',
+          }}
+          onPointerDown={linkOut(onLinkPointerDown)}
+        />
+      ) : null}
       <div
         data-testid={`gantt-hot-resize-${task.id}`}
         className="absolute right-0 top-0 h-full"
@@ -169,6 +197,7 @@ function TaskBar({
   criticalVisible,
   dragPreview,
   onBarPointerDown,
+  onLinkPointerDown,
 }: GanttBarProps) {
   const rect = barRect(timeline, task.start, task.finish);
   const criticalShown = criticalVisible && task.isCritical;
@@ -207,7 +236,14 @@ function TaskBar({
           }}
         />
       ) : null}
-      {onBarPointerDown ? <HotZones task={task} onBarPointerDown={onBarPointerDown} /> : null}
+      {onBarPointerDown ? (
+        <HotZones
+          task={task}
+          barWidth={rect.width}
+          onBarPointerDown={onBarPointerDown}
+          onLinkPointerDown={onLinkPointerDown}
+        />
+      ) : null}
     </div>
   );
 }

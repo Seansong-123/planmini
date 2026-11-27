@@ -23,8 +23,10 @@ import type { LinkEndpointBox } from './linkRouting';
 import { DragTooltip } from './DragTooltip';
 import { GanttGrid, GanttTodayLine } from './GanttGrid';
 import { GanttHeader } from './GanttHeader';
+import { LinkEditPopup } from './LinkEditPopup';
 import { GanttRow } from './GanttRow';
 import { useGanttDrag } from './useGanttDrag';
+import { useLinkDrag } from './useLinkDrag';
 import {
   COLOR_BAR_CRITICAL,
   COLOR_BAR_NORMAL,
@@ -97,10 +99,13 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const selectTask = useProjectStore((state) => state.selectTask);
   const openTaskDetail = useUiStore((state) => state.openTaskDetail);
+  const selectedDependencyId = useUiStore((state) => state.selectedDependencyId);
+  const selectDependency = useUiStore((state) => state.selectDependency);
   const showCritical = useUiStore((state) => state.showCritical);
   const zoomLevel = useUiStore((state) => state.zoomLevel);
 
   const rightScrollRef = useRef<HTMLDivElement | null>(null);
+  const rowsRef = useRef<HTMLDivElement | null>(null);
   const pendingAnchorRef = useRef<Anchor | null>(null);
   const prevTimelineRef = useRef<GanttTimeline | null>(null);
   const prevZoomRef = useRef<string | null>(null);
@@ -132,6 +137,15 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
     timeline,
     calendar: project?.calendar ?? null,
   });
+
+  /** 建依赖会话（M5-3）：连接点拖拽 → 弹层确认 */
+  const linkDrag = useLinkDrag({ timeline, rows, containerRef: rowsRef });
+
+  /** 选中任务同时取消依赖箭头选中（互斥） */
+  const selectTaskOnly = (taskId: string): void => {
+    selectDependency(null);
+    selectTask(taskId);
+  };
 
   /**
    * 缩放后把锚点日期放回原视口位置：工具栏缩放锚点 = 视口中心（用上一个
@@ -212,6 +226,15 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
     return map;
   }, [virtualItems, rows, timeline, showCritical]);
 
+  /** 建依赖拖拽 ghost：源条右端 → 当前指针（源条可视时才画） */
+  const ghostPoints = useMemo(() => {
+    const drag = linkDrag.linkDrag;
+    if (!drag) return null;
+    const source = linkBoxes.get(drag.sourceId);
+    if (!source) return null;
+    return `${source.endX},${source.midY} ${drag.x},${drag.y}`;
+  }, [linkDrag.linkDrag, linkBoxes]);
+
   if (!timeline || !project) {
     return <section data-testid="gantt-chart" className="min-w-0 flex-1 bg-white" />;
   }
@@ -254,7 +277,12 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
       <div ref={rightScrollRef} className="min-h-0 flex-1 overflow-auto" data-testid="gantt-scroll">
         <div style={{ width: timeline.totalWidth }}>
           <GanttHeader timeline={timeline} />
-          <div data-testid="gantt-rows" className="relative" style={{ height: rowsHeight }}>
+          <div
+            ref={rowsRef}
+            data-testid="gantt-rows"
+            className="relative"
+            style={{ height: rowsHeight }}
+          >
             <GanttGrid timeline={timeline} calendar={project.calendar} height={rowsHeight} />
             {virtualItems.map((virtualItem) => {
               const task = rows[virtualItem.index];
@@ -267,10 +295,12 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
                   timeline={timeline}
                   criticalVisible={showCritical}
                   style={{ transform: `translateY(${virtualItem.start - GANTT_HEADER_HEIGHT}px)` }}
-                  onSelect={selectTask}
+                  onSelect={selectTaskOnly}
                   onOpenDetail={openTaskDetail}
                   dragPreview={ganttDrag.preview?.taskId === task.id ? ganttDrag.preview : null}
                   onBarPointerDown={ganttDrag.beginDrag}
+                  onLinkPointerDown={linkDrag.beginLinkDrag}
+                  linkTarget={linkDrag.linkDrag?.targetId === task.id}
                 />
               );
             })}
@@ -289,8 +319,20 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
               boxes={linkBoxes}
               dependencies={dependencies}
               showCritical={showCritical}
+              selectedDependencyId={selectedDependencyId}
+              onSelectDependency={selectDependency}
+              ghostPoints={ghostPoints}
             />
             <GanttTodayLine timeline={timeline} today={todayDate} height={rowsHeight} />
+            {linkDrag.pendingLink && project && schedule ? (
+              <LinkEditPopup
+                pendingLink={linkDrag.pendingLink}
+                sourceName={schedule.byId[linkDrag.pendingLink.sourceId]?.name ?? ''}
+                targetName={schedule.byId[linkDrag.pendingLink.targetId]?.name ?? ''}
+                onConfirm={linkDrag.confirmLink}
+                onCancel={linkDrag.cancelLink}
+              />
+            ) : null}
           </div>
         </div>
       </div>

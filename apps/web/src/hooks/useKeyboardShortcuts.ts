@@ -96,9 +96,20 @@ export function useKeyboardShortcuts(
           event.preventDefault();
           if (selectedId) ui.beginEdit({ taskId: selectedId, field: 'name' });
           break;
-        case 'Delete':
+        case 'Delete': {
+          // 依赖箭头选中时优先删除依赖（M5-3，直接删但可撤销）
+          const depId = ui.selectedDependencyId;
+          if (depId) {
+            event.preventDefault();
+            store.updateProject((draft) => {
+              draft.dependencies = draft.dependencies.filter((dep) => dep.id !== depId);
+            }, '删除依赖');
+            ui.selectDependency(null);
+            break;
+          }
           if (selectedId) options.onRequestDelete(selectedId);
           break;
+        }
         case ' ': {
           event.preventDefault();
           if (!selectedId) break;

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { projectRepository } from '../../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
-import { resetUiStoreForTests } from '../../store/uiStore';
+import { resetUiStoreForTests, useUiStore } from '../../store/uiStore';
 import { resetClipboardForTests } from '../../store/clipboard';
 import { seedAndLoad } from '../../test-helpers/projects';
 import { StatusBar } from '../layout/StatusBar';
@@ -309,5 +309,35 @@ describe('空项目三步引导（M3-4）', () => {
     // 引导消失，表格出现
     expect(screen.queryByTestId('empty-guide')).toBeNull();
     expect(screen.getByTestId('wbs-table')).toBeTruthy();
+  });
+});
+
+describe('依赖箭头删除（M5-3）', () => {
+  it('选中依赖箭头后按 Delete 直接删除依赖（可撤销），不影响任务', async () => {
+    await setupEditor({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+      ],
+      deps: [{ predecessorId: 'a', successorId: 'b' }],
+    });
+    const depId = useProjectStore.getState().project?.dependencies[0]?.id;
+    expect(depId).toBeTruthy();
+    useUiStore.getState().selectDependency(depId!);
+    key('Delete');
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(0);
+    expect(useUiStore.getState().selectedDependencyId).toBeNull();
+    expect(useProjectStore.getState().project?.tasks).toHaveLength(2);
+    expect(useProjectStore.getState().history.undo[0]?.label).toBe('删除依赖');
+    // 撤销恢复依赖
+    useProjectStore.getState().undo();
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(1);
+  });
+
+  it('未选中依赖时 Delete 仍删除任务', async () => {
+    await setupThreeTasks();
+    fireEvent.click(row('1'));
+    key('Delete');
+    expect(useProjectStore.getState().project?.tasks).toHaveLength(2);
   });
 });
