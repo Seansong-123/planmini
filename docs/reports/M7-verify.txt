@@ -1,0 +1,568 @@
+# M7 验收证据（样例、E2E、性能与兼容性）
+生成时间：2026-11-28
+
+## 命令与退出码
+- pnpm verify（lint + typecheck + test + build）→ 退出码 0
+- pnpm verify:excel（vitest 运行 verify-excel 读回断言）→ 退出码 0
+- pnpm e2e（Playwright：主流程 Chromium + 冒烟/axe 三浏览器）→ 退出码 0，7 passed / 2 skipped（主流程按 14.9 仅 Chromium）
+
+## 测试规模
+- packages/core: 136 用例 × 2（双时区连跑，M7 新增 6 条样例 fixture 用例）
+- packages/importer: 34 用例
+- packages/exporter: 3 文件 / 30 用例
+- apps/web: 39 文件 / 346 用例（M7 新增 5：样例计数/日期、重挂载回归、卸载语义、空单元格热区、2 条滚动容器可聚焦）
+- scripts/verify-excel.test.ts: 1 用例（38 项读回断言）
+
+## 性能基准（docs/reports/PERF.md，pnpm perf 实测）
+- 首屏加载（1,000 任务冷加载 3 次）：1093 / 1007 / 934ms，中位 1007ms（目标 <2s）✅
+- 排期计算（1,000 任务 / 5,000 依赖）：37.7ms（目标 <200ms，core schedule.perf 3 次取最优）✅
+- 甘特滚动帧率：59.4fps（目标 ≥50fps，rAF 采样 3 秒往返）✅
+
+## 浏览器与 axe（docs/TEST-PLAN.md）
+- Chromium 131 / WebKit / Firefox 132（Playwright 官方构建）：冒烟 3/3 通过；axe 列表页与编辑页无 serious/critical（修复 2 项 serious：保存状态对比度、滚动容器键盘可聚焦）
+
+## E2E 发现并修复的前序缺陷
+- P0（dev 模式必现）：StrictMode 重挂载时旧卸载清理的 closeProject 误清新加载 → 模块级 loadEpoch 守卫 + 2 条回归测试
+- P1：WBS 空值单元格高度塌陷致双击热区不可见 → 单元格 h-full 撑满行高 + 1 条回归测试
+
+## pnpm verify 完整输出
+```
+=== pnpm verify ===
+
+> planmini@0.1.0 verify /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm lint && pnpm typecheck && pnpm test && pnpm build
+
+
+> planmini@0.1.0 lint /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> eslint . && prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> planmini@0.1.0 typecheck /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm -r typecheck && tsc -p scripts/tsconfig.json
+
+Scope: 4 of 5 workspace projects
+packages/core typecheck$ tsc --noEmit
+packages/core typecheck: Done
+packages/importer typecheck$ tsc --noEmit
+packages/exporter typecheck$ tsc --noEmit
+packages/exporter typecheck: Done
+packages/importer typecheck: Done
+apps/web typecheck$ tsc --noEmit
+apps/web typecheck: Done
+
+> planmini@0.1.0 test /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm -r test
+
+Scope: 4 of 5 workspace projects
+packages/core test$ TZ=Asia/Shanghai vitest run && TZ=America/Los_Angeles vitest run
+packages/core test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/core
+packages/core test:  ✓ src/calendar.test.ts (42 tests) 21ms
+packages/core test:  ✓ src/schedule.summary.test.ts (12 tests) 41ms
+packages/core test:  ✓ src/schedule.forward.test.ts (20 tests) 33ms
+packages/core test:  ✓ src/sample-project.test.ts (6 tests) 23ms
+packages/core test:  ✓ src/validation.test.ts (19 tests) 12ms
+packages/core test:  ✓ src/schedule.backward.test.ts (11 tests) 32ms
+packages/core test:  ✓ src/tree.test.ts (16 tests) 34ms
+packages/core test:  ✓ src/schedule.standard.test.ts (6 tests) 40ms
+packages/core test:  ✓ src/index.test.ts (2 tests) 10ms
+packages/core test: stdout | src/schedule.perf.test.ts > 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺）
+packages/core test: [perf] schedule(1000 tasks / 5000 deps) best=68.0ms all=[68.0, 68.2, 99.5]ms
+packages/core test:  ✓ src/schedule.perf.test.ts (2 tests) 395ms
+packages/core test:    ✓ 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺） 390ms
+packages/core test:  Test Files  10 passed (10)
+packages/core test:       Tests  136 passed (136)
+packages/core test:    Start at  05:43:23
+packages/core test:    Duration  2.94s (transform 322ms, setup 0ms, collect 978ms, tests 643ms, environment 7ms, prepare 2.17s)
+packages/core test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/core
+packages/core test:  ✓ src/calendar.test.ts (42 tests) 18ms
+packages/core test:  ✓ src/schedule.forward.test.ts (20 tests) 49ms
+packages/core test:  ✓ src/schedule.summary.test.ts (12 tests) 82ms
+packages/core test:  ✓ src/schedule.backward.test.ts (11 tests) 88ms
+packages/core test:  ✓ src/sample-project.test.ts (6 tests) 15ms
+packages/core test:  ✓ src/validation.test.ts (19 tests) 147ms
+packages/core test:  ✓ src/tree.test.ts (16 tests) 16ms
+packages/core test:  ✓ src/schedule.standard.test.ts (6 tests) 50ms
+packages/core test:  ✓ src/index.test.ts (2 tests) 19ms
+packages/core test: stdout | src/schedule.perf.test.ts > 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺）
+packages/core test: [perf] schedule(1000 tasks / 5000 deps) best=46.2ms all=[123.2, 46.2, 70.1]ms
+packages/core test:  ✓ src/schedule.perf.test.ts (2 tests) 459ms
+packages/core test:    ✓ 调度性能 > 1,000 任务 / 5,000 依赖排期 < 200ms（3 次取最优，抗机器负载毛刺） 452ms
+packages/core test:  Test Files  10 passed (10)
+packages/core test:       Tests  136 passed (136)
+packages/core test:    Start at  13:43:26
+packages/core test:    Duration  3.19s (transform 251ms, setup 0ms, collect 846ms, tests 943ms, environment 2ms, prepare 2.30s)
+packages/core test: Done
+packages/exporter test$ vitest run
+packages/importer test$ vitest run
+packages/importer test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/importer
+packages/exporter test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/packages/exporter
+packages/exporter test:  ✓ src/index.test.ts (2 tests) 3ms
+packages/importer test:  ✓ src/importReport.test.ts (7 tests) 95ms
+packages/importer test:  ✓ src/mppXml.test.ts (15 tests) 120ms
+packages/exporter test:  ✓ src/excelStyles.test.ts (14 tests) 1610ms
+packages/exporter test:    ✓ M6-2 表头与数据区样式 > 表头：深蓝 #1F4E79 底、白色加粗、水平居中、行高 24 430ms
+packages/exporter test:  ✓ src/excel.test.ts (14 tests) 3501ms
+packages/exporter test:    ✓ M6-1 工作表结构与数据（标准算例 fixture） > 生成四张工作表，名称与顺序为 任务清单/依赖关系/项目日历/导出说明 2234ms
+packages/exporter test:  Test Files  3 passed (3)
+packages/exporter test:       Tests  30 passed (30)
+packages/exporter test:    Start at  05:43:30
+packages/exporter test:    Duration  5.25s (transform 438ms, setup 0ms, collect 2.85s, tests 5.11s, environment 1ms, prepare 1.59s)
+packages/exporter test: Done
+packages/importer test:  ✓ src/excelImport.test.ts (12 tests) 1789ms
+packages/importer test:    ✓ importExcelWorkbook（模板导入） > 导入 9 行数据：名称/工期/前置/进度/负责人完整，里程碑正确 1678ms
+packages/importer test:  Test Files  3 passed (3)
+packages/importer test:       Tests  34 passed (34)
+packages/importer test:    Start at  05:43:30
+packages/importer test:    Duration  5.63s (transform 181ms, setup 0ms, collect 611ms, tests 2.00s, environment 8.42s, prepare 1.26s)
+packages/importer test: Done
+apps/web test$ vitest run
+apps/web test:  RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web
+apps/web test: stderr | src/components/wbs/WbsEditing.test.tsx > 行内编辑进入与提交（M3-2） > 双击名称进入编辑，Enter 提交写回任务名
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test: stderr | src/components/wbs/WbsShortcuts.test.tsx > 快捷键（M3-4） > Tab 降级：WBS 1/1.1/2（验收场景）；Shift+Tab 升级恢复
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsEditor (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsEditor.tsx:23:22)
+apps/web test:  ✓ src/components/wbs/WbsEditing.test.tsx (17 tests) 1223ms
+apps/web test: stderr | src/components/gantt/GanttChart.test.tsx > GanttChart 折叠联动与滚动同步（M4-4） > 折叠摘要：左右两侧行同步隐藏且行数一致
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsEditor (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsEditor.tsx:23:22)
+apps/web test:     at div
+apps/web test:  ✓ src/components/wbs/WbsShortcuts.test.tsx (18 tests) 1734ms
+apps/web test:    ✓ 快捷键（M3-4） > Tab 降级：WBS 1/1.1/2（验收场景）；Shift+Tab 升级恢复 363ms
+apps/web test:  ✓ src/components/gantt/GanttChart.test.tsx (17 tests) 3026ms
+apps/web test:    ✓ GanttChart 标准算例渲染（M4-2/M4-3） > 滚动容器可键盘聚焦（tabIndex=0，axe scrollable-region-focusable，M7-4 回归） 384ms
+apps/web test:  ✓ src/lib/taskTreeOps.test.ts (27 tests) 47ms
+apps/web test: stderr | src/hooks/useWbsStructure.test.tsx > WbsEditor 工具栏与删除确认弹窗 > 工具栏「+任务」在选中行后插入新行
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsEditor (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsEditor.tsx:23:22)
+apps/web test:  ✓ src/hooks/useWbsStructure.test.tsx (17 tests) 908ms
+apps/web test:    ✓ WbsEditor 工具栏与删除确认弹窗 > 工具栏「+任务」在选中行后插入新行 417ms
+apps/web test: stderr | src/components/task/TaskDetailDrawer.test.tsx > WBS 行双击打开详情（M5-1） > 双击只读单元格（开始日期）打开抽屉；名称双击仍进行内编辑不冲突
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsEditor (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsEditor.tsx:23:22)
+apps/web test:  ✓ src/components/task/TaskDetailDrawer.test.tsx (16 tests) 1253ms
+apps/web test:  ✓ src/components/gantt/GanttBar.test.tsx (14 tests) 148ms
+apps/web test:  ✓ src/store/projectStore.test.ts (15 tests) 980ms
+apps/web test:    ✓ projectStore > 同 label 超过合并窗口不合并 328ms
+apps/web test:    ✓ projectStore > 撤销历史上限 100 步 497ms
+apps/web test: stderr | src/components/wbs/WbsTable.test.tsx > WbsTable 列与只读渲染（M3-1） > 滚动容器可键盘聚焦（tabIndex=0，axe scrollable-region-focusable，M7-4 回归）
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:  ✓ src/components/gantt/useGanttDrag.test.ts (7 tests) 334ms
+apps/web test:  ✓ src/components/wbs/WbsTable.test.tsx (13 tests) 1671ms
+apps/web test:    ✓ 虚拟滚动（M3-1） > 1,000 行只渲染可视窗口行数，远小于总数 582ms
+apps/web test:  ✓ src/pages/ProjectEditorPage.test.tsx (10 tests) 2742ms
+apps/web test:    ✓ ProjectEditorPage > 加载项目并显示顶部栏骨架；空项目显示三步引导 505ms
+apps/web test:    ✓ ProjectEditorPage > 修改后自动保存写回 IndexedDB 733ms
+apps/web test:    ✓ ProjectEditorPage > 重挂载后旧卸载清理不得清空新一次加载（M7 E2E 发现的 dev 白屏回归） 338ms
+apps/web test:    ✓ TopBar（经编辑页渲染） > 撤销/重做随历史启用与禁用 303ms
+apps/web test:    ✓ TopBar（经编辑页渲染） > 导入 JSON 创建新项目并跳转 324ms
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 1 步：选择文件 > 选择 .mpp 立即提示另存为 XML/Excel，不尝试解析
+apps/web test: DBG file.size = 10
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 1 步：选择文件 > 选择 .json 提示走「导入 JSON」入口
+apps/web test: DBG file.size = 2
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 1 步：选择文件 > 未知类型提示不支持的文件
+apps/web test: DBG file.size = 1
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：XML 全流程 > 解析 → 预览数量 → 创建新项目并跳转
+apps/web test: DBG file.size = 7337
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：XML 全流程 > 损坏 XML 显示错误不进入预览
+apps/web test: DBG file.size = 16
+apps/web test:  ✓ src/lib/predecessorText.test.ts (17 tests) 13ms
+apps/web test:  ✓ src/components/gantt/useLinkDrag.test.ts (5 tests) 195ms
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：Excel 全流程 > 模板 Excel → 预览 → 创建
+apps/web test: DBG file.size = 6857
+apps/web test: stderr | src/components/import/ImportWizard.test.tsx > ImportWizard 第 2/3 步：Excel 全流程 > 切换到「保留导入日期」模式可选
+apps/web test: DBG file.size = 6857
+apps/web test:  ✓ src/components/import/ImportWizard.test.tsx (7 tests) 2232ms
+apps/web test:    ✓ ImportWizard 第 2/3 步：Excel 全流程 > 模板 Excel → 预览 → 创建 1588ms
+apps/web test:  ✓ src/components/layout/ExportMenu.test.tsx (8 tests) 317ms
+apps/web test: stderr | src/components/wbs/WbsDragDrop.test.tsx > 拖拽排序（M3-3） > 拖拽预览显示插入线但不写库；落点合法才提交
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsEditor (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsEditor.tsx:23:22)
+apps/web test:  ✓ src/components/wbs/WbsDragDrop.test.tsx (6 tests) 1127ms
+apps/web test:    ✓ 拖拽排序（M3-3） > 拖拽预览显示插入线但不写库；落点合法才提交 502ms
+apps/web test:  ✓ src/components/gantt/timeline.test.ts (21 tests) 18ms
+apps/web test:  ✓ src/components/gantt/DependencyLayer.test.tsx (8 tests) 124ms
+apps/web test:  ✓ src/lib/projectFile.test.ts (9 tests) 17ms
+apps/web test: stderr | src/components/gantt/GanttChart.perf.test.tsx > GanttChart 1,000 任务虚拟渲染 > schedule 计算全量 1,000 行，DOM 只渲染可视窗口行
+apps/web test: Warning: Each child in a list should have a unique "key" prop.
+apps/web test: Check the render method of `WbsRow`. See https://reactjs.org/link/warning-keys for more information.
+apps/web test:     at div
+apps/web test:     at WbsRow (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsRow.tsx:70:3)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsTable (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsTable.tsx:27:21)
+apps/web test:     at div
+apps/web test:     at div
+apps/web test:     at WbsEditor (/Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web/src/components/wbs/WbsEditor.tsx:23:22)
+apps/web test:     at div
+apps/web test:  ✓ src/components/gantt/GanttChart.perf.test.tsx (2 tests) 1724ms
+apps/web test:    ✓ GanttChart 1,000 任务虚拟渲染 > schedule 计算全量 1,000 行，DOM 只渲染可视窗口行 1100ms
+apps/web test:    ✓ GanttChart 1,000 任务虚拟渲染 > 滚动到中段后仍只渲染窗口行（虚拟滚动跟随） 623ms
+apps/web test:  ✓ src/store/history.test.ts (10 tests) 23ms
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > get 返回已创建项目；不存在时返回 undefined
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > update 更新内容并刷新 updatedAt
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > list 按 updatedAt 倒序排列
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > delete 删除项目
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > importProject 重新分配项目 ID 并刷新时间戳、保留任务
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test: stderr | src/db/projectRepository.test.ts > ProjectRepository > schema 迁移：版本 1 打开成功且包含 id 主键与 updatedAt 索引
+apps/web test: Another connection wants to delete database 'planmini'. Closing db now to resume the delete request.
+apps/web test:  ✓ src/db/projectRepository.test.ts (7 tests) 171ms
+apps/web test:  ✓ src/components/gantt/dragGeometry.test.ts (11 tests) 56ms
+apps/web test:  ✓ src/components/settings/ProjectSettingsDrawer.test.tsx (5 tests) 428ms
+apps/web test:  ✓ src/pages/ProjectListPage.test.tsx (5 tests) 471ms
+apps/web test:  ✓ src/components/layout/PanelDivider.test.tsx (5 tests) 92ms
+apps/web test:  ✓ src/components/gantt/GanttHeader.test.tsx (5 tests) 432ms
+apps/web test:  ✓ src/components/gantt/GanttGrid.test.tsx (5 tests) 291ms
+apps/web test:  ✓ src/components/gantt/linkRouting.test.ts (9 tests) 6ms
+apps/web test:  ✓ src/hooks/useSyncScroll.test.tsx (5 tests) 343ms
+apps/web test:  ✓ src/lib/excelExport.test.ts (5 tests) 12ms
+apps/web test:  ✓ src/components/project/CreateProjectDialog.test.tsx (4 tests) 344ms
+apps/web test:  ✓ src/lib/download.test.ts (5 tests) 12ms
+apps/web test:  ✓ src/hooks/useAutosave.test.ts (2 tests) 77ms
+apps/web test:  ✓ src/components/layout/StatusBar.test.tsx (2 tests) 156ms
+apps/web test:  ✓ src/components/layout/WarningBanner.test.tsx (2 tests) 122ms
+apps/web test:  ✓ src/App.test.tsx (2 tests) 369ms
+apps/web test: stdout | src/components/import/debug6.test.ts > Blob part 行为 > ArrayBuffer vs Uint8Array vs Buffer
+apps/web test: Blob [Uint8Array]: 300
+apps/web test: Blob [ArrayBuffer]: 300
+apps/web test: stdout | src/components/import/debug6.test.ts > Blob part 行为 > ArrayBuffer vs Uint8Array vs Buffer
+apps/web test: Blob [nodeBuffer]: 300 | realm instanceof Uint8Array: false
+apps/web test: File [Uint8Array]: 300
+apps/web test: File [ArrayBuffer]: 300
+apps/web test: File [Blob]: 300
+apps/web test:  ✓ src/components/import/debug6.test.ts (1 test) 19ms
+apps/web test:  ✓ src/smoke.test.ts (2 tests) 3ms
+apps/web test:  Test Files  39 passed (39)
+apps/web test:       Tests  346 passed (346)
+apps/web test:    Start at  05:43:36
+apps/web test:    Duration  47.80s (transform 1.20s, setup 20.90s, collect 7.43s, tests 23.26s, environment 65.41s, prepare 9.04s)
+apps/web test: Done
+
+> planmini@0.1.0 build /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm -r build
+
+Scope: 4 of 5 workspace projects
+packages/core build$ tsc --noEmit
+packages/core build: Done
+packages/exporter build$ tsc --noEmit
+packages/importer build$ tsc --noEmit
+packages/exporter build: Done
+packages/importer build: Done
+apps/web build$ tsc --noEmit && vite build
+apps/web build: vite v5.4.21 building for production...
+apps/web build: transforming...
+apps/web build: (node:62006) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+apps/web build: (Use `node --trace-warnings ...` to show where the warning was created)
+apps/web build: ✓ 138 modules transformed.
+apps/web build: rendering chunks...
+apps/web build: computing gzip size...
+apps/web build: dist/index.html                        0.40 kB │ gzip:   0.29 kB
+apps/web build: dist/assets/index-Zz0-FUg_.css        17.38 kB │ gzip:   3.91 kB
+apps/web build: dist/assets/src-92gHDxMP.js            4.99 kB │ gzip:   2.92 kB
+apps/web build: dist/assets/index-Cd8c8nD6.js        456.93 kB │ gzip: 148.48 kB
+apps/web build: dist/assets/exceljs.min-U7mxNLL3.js  938.56 kB │ gzip: 271.04 kB
+apps/web build: ✓ built in 9.03s
+apps/web build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/web build: - Using dynamic import() to code-split the application
+apps/web build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+apps/web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/web build: Done
+VERIFY_EXIT=0
+
+=== pnpm verify:excel ===
+
+> planmini@0.1.0 verify:excel /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> vitest run --config scripts/vitest.config.ts
+
+
+ RUN  v2.1.9 /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+
+stdout | scripts/verify-excel.test.ts > verify-excel 读回断言（标准算例 fixture） > 标准模式 + 摘要样式变体 + dateAsText 模式全部断言通过
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "工作表数量 = 4",
+      "ok": true
+    },
+    {
+      "name": "工作表名称与顺序一致（任务清单/依赖关系/项目日历/导出说明）",
+      "ok": true
+    },
+    {
+      "name": "任务清单表头 12 列完全匹配",
+      "ok": true
+    },
+    {
+      "name": "依赖关系表头 6 列完全匹配",
+      "ok": true
+    },
+    {
+      "name": "任务清单行数 = 任务数 6 + 表头 1",
+      "ok": true
+    },
+    {
+      "name": "标准模式 r2c6 instanceof Date 且格式化 = 2026-01-05",
+      "ok": true
+    },
+    {
+      "name": "标准模式 r2c7 instanceof Date 且格式化 = 2026-01-09",
+      "ok": true
+    },
+    {
+      "name": "标准模式 r6c6 instanceof Date 且格式化 = 2026-02-09",
+      "ok": true
+    },
+    {
+      "name": "标准模式 r6c7 instanceof Date 且格式化 = 2026-02-09",
+      "ok": true
+    },
+    {
+      "name": "依赖关系行数 = 5 + 表头 1",
+      "ok": true
+    },
+    {
+      "name": "t1 前置任务为空",
+      "ok": true
+    },
+    {
+      "name": "t6 前置任务文本 = 3SS+5",
+      "ok": true
+    },
+    {
+      "name": "t6 关键路径列 = 否（非关键）",
+      "ok": true
+    },
+    {
+      "name": "进度列数字直出且格式为 0",
+      "ok": true
+    },
+    {
+      "name": "全部工作表无合并单元格",
+      "ok": true
+    },
+    {
+      "name": "全部工作表无 Excel Table（ListObject）",
+      "ok": true
+    },
+    {
+      "name": "全部单元格无公式",
+      "ok": true
+    },
+    {
+      "name": "无外部链接",
+      "ok": true
+    },
+    {
+      "name": "无宏（vbaProject）",
+      "ok": true
+    },
+    {
+      "name": "摘要变体行数 = 7 任务 + 表头 1",
+      "ok": true
+    },
+    {
+      "name": "摘要行浅灰底 #F2F2F2",
+      "ok": true
+    },
+    {
+      "name": "摘要行整行加粗",
+      "ok": true
+    },
+    {
+      "name": "摘要行任务类型 = 摘要",
+      "ok": true
+    },
+    {
+      "name": "工作表数量 = 4",
+      "ok": true
+    },
+    {
+      "name": "工作表名称与顺序一致（任务清单/依赖关系/项目日历/导出说明）",
+      "ok": true
+    },
+    {
+      "name": "任务清单表头 12 列完全匹配",
+      "ok": true
+    },
+    {
+      "name": "依赖关系表头 6 列完全匹配",
+      "ok": true
+    },
+    {
+      "name": "任务清单行数 = 任务数 6 + 表头 1",
+      "ok": true
+    },
+    {
+      "name": "dateAsText r2c6 文本日期 = 2026-01-05",
+      "ok": true
+    },
+    {
+      "name": "dateAsText r2c7 文本日期 = 2026-01-09",
+      "ok": true
+    },
+    {
+      "name": "dateAsText r6c6 文本日期 = 2026-02-09",
+      "ok": true
+    },
+    {
+      "name": "依赖关系行数 = 5 + 表头 1",
+      "ok": true
+    },
+    {
+      "name": "全部工作表无合并单元格",
+      "ok": true
+    },
+    {
+      "name": "全部工作表无 Excel Table（ListObject）",
+      "ok": true
+    },
+    {
+      "name": "全部单元格无公式",
+      "ok": true
+    },
+    {
+      "name": "无外部链接",
+      "ok": true
+    },
+    {
+      "name": "无宏（vbaProject）",
+      "ok": true
+    }
+  ],
+  "modes": [
+    "standard",
+    "summary-variant",
+    "dateAsText"
+  ]
+}
+
+ ✓ scripts/verify-excel.test.ts (1 test) 230ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  05:44:47
+   Duration  1.60s (transform 152ms, setup 0ms, collect 820ms, tests 230ms, environment 0ms, prepare 142ms)
+
+EXCEL_EXIT=0
+
+=== pnpm e2e ===
+
+> planmini@0.1.0 e2e /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
+> pnpm --filter @planmini/web e2e
+
+
+> @planmini/web@0.1.0 e2e /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini/apps/web
+> playwright test
+
+(node:62098) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:62108) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 9 tests using 2 workers
+
+(node:62118) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:62119) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › smoke.spec.ts:11:1 › 冒烟：新建→加任务→改工期→看甘特→导出 Excel (4.1s)
+  ✓  2 [chromium] › main-flow.spec.ts:35:1 › 15.5 主流程：官网改版项目全链路 (9.1s)
+  ✓  3 [chromium] › smoke.spec.ts:40:1 › axe：列表页与编辑页无 serious/critical 违规 (6.7s)
+(node:62157) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:62158) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -  5 [webkit] › main-flow.spec.ts:35:1 › 15.5 主流程：官网改版项目全链路
+(node:62174) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -  6 [firefox] › main-flow.spec.ts:35:1 › 15.5 主流程：官网改版项目全链路
+  ✓  4 [webkit] › smoke.spec.ts:11:1 › 冒烟：新建→加任务→改工期→看甘特→导出 Excel (4.6s)
+  ✓  8 [webkit] › smoke.spec.ts:40:1 › axe：列表页与编辑页无 serious/critical 违规 (8.1s)
+  ✓  7 [firefox] › smoke.spec.ts:11:1 › 冒烟：新建→加任务→改工期→看甘特→导出 Excel (7.7s)
+  ✓  9 [firefox] › smoke.spec.ts:40:1 › axe：列表页与编辑页无 serious/critical 违规 (5.6s)
+
+  2 skipped
+  7 passed (40.0s)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report
+
+E2E_EXIT=0
+```
