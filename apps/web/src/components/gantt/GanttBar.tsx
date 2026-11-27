@@ -1,9 +1,11 @@
 /**
- * 甘特任务条（主文档 2.4.1 / 12.5 M4-2）。
+ * 甘特任务条（主文档 2.4.1 / 12.5 M4-2 / 12.6 M5-2）。
  * 普通 #2F6BFF、关键 #E5484D，圆角 3px 高 18px；进度深色填充按百分比；
  * 摘要为黑色括号形条（高 8px、两端向下小三角）；里程碑 18×18 菱形；
  * 选中任务条描边 2px #1D4ED8。关键路径开关关闭时全部按普通样式渲染。
+ * M5-2：拖拽预览用 CSS transform/宽度（不写库）；主体/右端热区触发拖拽回调。
  */
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ScheduledTask } from '@planmini/core';
 import {
   COLOR_BAR_CRITICAL,
@@ -17,11 +19,17 @@ import {
   GANTT_MILESTONE_SIZE,
   GANTT_SUMMARY_HEIGHT,
 } from './ganttConstants';
+import { pxPerDayOf } from './dragGeometry';
 import { barRect, milestoneCenterX, type GanttTimeline } from './timeline';
+import type { GanttDragPreview, DragZone } from './useGanttDrag';
 
 /** 行内垂直居中：条高 18 → top 7；摘要高 8 → top 12 */
 const BAR_TOP = (32 - GANTT_BAR_HEIGHT) / 2;
 const SUMMARY_TOP = (32 - GANTT_SUMMARY_HEIGHT) / 2;
+
+/** 热区宽度（主文档 6.5）：左 10px 接收依赖、右 6px 改工期 */
+const LINK_IN_ZONE_PX = 10;
+const RESIZE_ZONE_PX = 6;
 
 interface GanttBarProps {
   task: ScheduledTask;
@@ -29,6 +37,59 @@ interface GanttBarProps {
   selected: boolean;
   /** 关键路径开关（关闭时关键任务也按普通样式渲染，主文档 2.4.2） */
   criticalVisible: boolean;
+  /** 本任务的拖拽预览（M5-2）；null = 未拖拽 */
+  dragPreview?: GanttDragPreview | null;
+  /** 任务条主体/右端热区按下（M5-2）；摘要不回调 */
+  onBarPointerDown?(
+    task: ScheduledTask,
+    zone: DragZone,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void;
+}
+
+type BarPointerHandler = NonNullable<GanttBarProps['onBarPointerDown']>;
+
+/** 预览位移：move → translateX；resize → 宽度增量（px） */
+function previewOffsets(
+  task: ScheduledTask,
+  timeline: GanttTimeline,
+  dragPreview: GanttDragPreview | null | undefined,
+): { moveOffset: number; widthDelta: number } {
+  if (!dragPreview || dragPreview.taskId !== task.id) return { moveOffset: 0, widthDelta: 0 };
+  const dx = dragPreview.deltaDays * pxPerDayOf(timeline);
+  if (dragPreview.mode === 'move') return { moveOffset: dx, widthDelta: 0 };
+  return { moveOffset: 0, widthDelta: dx };
+}
+
+function HotZones({
+  task,
+  onBarPointerDown,
+}: {
+  task: ScheduledTask;
+  onBarPointerDown: BarPointerHandler;
+}) {
+  const zoneDown =
+    (zone: DragZone) =>
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      event.stopPropagation();
+      onBarPointerDown(task, zone, event);
+    };
+  return (
+    <>
+      <div
+        data-testid={`gantt-hot-link-in-${task.id}`}
+        className="absolute left-0 top-0 h-full"
+        style={{ width: LINK_IN_ZONE_PX, cursor: 'copy', touchAction: 'none' }}
+        onPointerDown={zoneDown('body')}
+      />
+      <div
+        data-testid={`gantt-hot-resize-${task.id}`}
+        className="absolute right-0 top-0 h-full"
+        style={{ width: RESIZE_ZONE_PX, cursor: 'ew-resize', touchAction: 'none' }}
+        onPointerDown={zoneDown('resize')}
+      />
+    </>
+  );
 }
 
 function SummaryBracket({ task, timeline }: Pick<GanttBarProps, 'task' | 'timeline'>) {
@@ -64,9 +125,17 @@ function SummaryBracket({ task, timeline }: Pick<GanttBarProps, 'task' | 'timeli
   );
 }
 
-function Milestone({ task, timeline, selected, criticalVisible }: GanttBarProps) {
+function Milestone({
+  task,
+  timeline,
+  selected,
+  criticalVisible,
+  dragPreview,
+  onBarPointerDown,
+}: GanttBarProps) {
   const center = milestoneCenterX(timeline, task.start);
   const criticalShown = criticalVisible && task.isCritical;
+  const { moveOffset } = previewOffsets(task, timeline, dragPreview);
   return (
     <div
       data-testid={`gantt-milestone-${task.id}`}
@@ -78,18 +147,32 @@ function Milestone({ task, timeline, selected, criticalVisible }: GanttBarProps)
         top: BAR_TOP,
         width: GANTT_MILESTONE_SIZE,
         height: GANTT_MILESTONE_SIZE,
-        transform: 'rotate(45deg)',
+        // 平移在前、旋转在后：保证预览位移是屏幕水平方向
+        transform: moveOffset ? `translateX(${moveOffset}px) rotate(45deg)` : 'rotate(45deg)',
         backgroundColor: criticalShown ? COLOR_BAR_CRITICAL : COLOR_MILESTONE_NORMAL,
         boxSizing: 'border-box',
+        cursor: onBarPointerDown ? 'grab' : undefined,
+        touchAction: 'none',
         ...(selected ? { border: `2px solid ${COLOR_BAR_SELECTED}` } : {}),
       }}
+      onPointerDown={
+        onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
+      }
     />
   );
 }
 
-function TaskBar({ task, timeline, selected, criticalVisible }: GanttBarProps) {
+function TaskBar({
+  task,
+  timeline,
+  selected,
+  criticalVisible,
+  dragPreview,
+  onBarPointerDown,
+}: GanttBarProps) {
   const rect = barRect(timeline, task.start, task.finish);
   const criticalShown = criticalVisible && task.isCritical;
+  const { moveOffset, widthDelta } = previewOffsets(task, timeline, dragPreview);
   return (
     <div
       data-testid={`gantt-bar-${task.id}`}
@@ -98,14 +181,20 @@ function TaskBar({ task, timeline, selected, criticalVisible }: GanttBarProps) {
       className="absolute"
       style={{
         left: rect.x,
-        width: rect.width,
+        width: Math.max(rect.width + widthDelta, 2),
         top: BAR_TOP,
         height: GANTT_BAR_HEIGHT,
         borderRadius: GANTT_BAR_RADIUS,
         backgroundColor: criticalShown ? COLOR_BAR_CRITICAL : COLOR_BAR_NORMAL,
         boxSizing: 'border-box',
+        cursor: onBarPointerDown ? 'grab' : undefined,
+        touchAction: 'none',
+        transform: moveOffset ? `translateX(${moveOffset}px)` : undefined,
         ...(selected ? { border: `2px solid ${COLOR_BAR_SELECTED}` } : {}),
       }}
+      onPointerDown={
+        onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
+      }
     >
       {task.progress > 0 ? (
         <div
@@ -118,6 +207,7 @@ function TaskBar({ task, timeline, selected, criticalVisible }: GanttBarProps) {
           }}
         />
       ) : null}
+      {onBarPointerDown ? <HotZones task={task} onBarPointerDown={onBarPointerDown} /> : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@
  * 任务条/摘要/里程碑/进度测试（12.5 M4-2）。
  * 坐标断言用 style/SVG 属性而非像素截图（执行纪律）。
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { makeScheduled } from '../../test-helpers/scheduled';
 import { buildTimeline, viewportRange } from './timeline';
@@ -191,5 +191,97 @@ describe('GanttRow 行容器', () => {
     const selectedRow = screen.getByTestId('gantt-row-1') as HTMLElement;
     // #EAF0FF → rgb(234, 240, 255)
     expect(selectedRow.style.backgroundColor).toBe('rgb(234, 240, 255)');
+  });
+});
+
+describe('GanttBar 拖拽预览与热区（M5-2）', () => {
+  const mouseDown = (el: Element, clientX: number): void => {
+    fireEvent(el, new MouseEvent('pointerdown', { clientX, bubbles: true }));
+  };
+
+  it('move 预览：transform translateX = deltaDays × pxPerDay，不改动 left', () => {
+    render(
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        dragPreview={{ taskId: 't1', mode: 'move', deltaDays: 3 }}
+      />,
+    );
+    const bar = screen.getByTestId('gantt-bar-t1');
+    expect(bar.style.transform).toBe('translateX(96px)');
+    expect(bar.style.left).toBe('224px');
+  });
+
+  it('resize 预览：宽度 = 原宽 + deltaDays × pxPerDay', () => {
+    render(
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        dragPreview={{ taskId: 't1', mode: 'resize', deltaDays: 2 }}
+      />,
+    );
+    expect(screen.getByTestId('gantt-bar-t1').style.width).toBe('224px');
+  });
+
+  it('无预览时无 transform；其他任务的预览不影响本条', () => {
+    render(
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        dragPreview={{ taskId: 'other', mode: 'move', deltaDays: 5 }}
+      />,
+    );
+    expect(screen.getByTestId('gantt-bar-t1').style.transform).toBe('');
+  });
+
+  it('叶子任务渲染左右热区；按下右端热区回调 resize、主体回调 body', () => {
+    const pressed: string[] = [];
+    render(
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={(_task, zone) => pressed.push(zone)}
+      />,
+    );
+    const bar = screen.getByTestId('gantt-bar-t1');
+    mouseDown(bar, 0);
+    expect(pressed).toEqual(['body']);
+    mouseDown(screen.getByTestId('gantt-hot-resize-t1'), 0);
+    expect(pressed).toEqual(['body', 'resize']);
+    mouseDown(screen.getByTestId('gantt-hot-link-in-t1'), 0);
+    expect(pressed).toEqual(['body', 'resize', 'body']);
+  });
+
+  it('摘要不渲染热区；里程碑整体按下为 body', () => {
+    const pressed: string[] = [];
+    const { rerender } = render(
+      <GanttBar
+        task={makeScheduled({ id: 's1', isSummary: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={(_task, zone) => pressed.push(zone)}
+      />,
+    );
+    expect(screen.queryByTestId('gantt-hot-resize-s1')).toBeNull();
+    rerender(
+      <GanttBar
+        task={makeScheduled({ id: 'm1', type: 'milestone', duration: 0 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={(_task, zone) => pressed.push(zone)}
+      />,
+    );
+    mouseDown(screen.getByTestId('gantt-milestone-m1'), 0);
+    expect(pressed).toEqual(['body']);
   });
 });

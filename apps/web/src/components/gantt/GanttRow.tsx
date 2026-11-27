@@ -3,10 +3,11 @@
  * 行高 32px 与左侧 WBS 行一一对齐；选中行高亮 #EAF0FF，悬停浅色；
  * 行内包含任务条/摘要括号/里程碑。点击行同步选中任务，双击行打开任务详情抽屉（M5-1）。
  */
-import type { CSSProperties } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { ScheduledTask } from '@planmini/core';
 import { COLOR_ROW_SELECTED, GANTT_ROW_HEIGHT } from './ganttConstants';
 import { GanttBar } from './GanttBar';
+import type { DragZone, GanttDragPreview } from './useGanttDrag';
 import type { GanttTimeline } from './timeline';
 
 interface GanttRowProps {
@@ -19,6 +20,14 @@ interface GanttRowProps {
   onSelect(taskId: string): void;
   /** 双击打开任务详情抽屉（M5-1） */
   onOpenDetail(taskId: string): void;
+  /** 本任务拖拽预览（M5-2）；null = 无 */
+  dragPreview?: GanttDragPreview | null;
+  /** 任务条拖拽按下（M5-2） */
+  onBarPointerDown?(
+    task: ScheduledTask,
+    zone: DragZone,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void;
 }
 
 export function GanttRow({
@@ -29,6 +38,8 @@ export function GanttRow({
   style,
   onSelect,
   onOpenDetail,
+  dragPreview = null,
+  onBarPointerDown,
 }: GanttRowProps) {
   return (
     <div
@@ -49,6 +60,8 @@ export function GanttRow({
         timeline={timeline}
         selected={selected}
         criticalVisible={criticalVisible}
+        dragPreview={dragPreview ?? null}
+        {...(onBarPointerDown ? { onBarPointerDown } : {})}
       />
     </div>
   );

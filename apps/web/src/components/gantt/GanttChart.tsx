@@ -20,9 +20,11 @@ import { useUiStore } from '../../store/uiStore';
 import { TOOLBAR_HEIGHT } from '../layout/layoutConstants';
 import { DependencyLayer } from './DependencyLayer';
 import type { LinkEndpointBox } from './linkRouting';
+import { DragTooltip } from './DragTooltip';
 import { GanttGrid, GanttTodayLine } from './GanttGrid';
 import { GanttHeader } from './GanttHeader';
 import { GanttRow } from './GanttRow';
+import { useGanttDrag } from './useGanttDrag';
 import {
   COLOR_BAR_CRITICAL,
   COLOR_BAR_NORMAL,
@@ -123,6 +125,12 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
     overscan: OVERSCAN,
     scrollMargin: GANTT_HEADER_HEIGHT,
     initialRect: INITIAL_VIEWPORT,
+  });
+
+  /** 拖拽会话（M5-2）：预览不写库，松手一次提交 */
+  const ganttDrag = useGanttDrag({
+    timeline,
+    calendar: project?.calendar ?? null,
   });
 
   /**
@@ -261,9 +269,20 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
                   style={{ transform: `translateY(${virtualItem.start - GANTT_HEADER_HEIGHT}px)` }}
                   onSelect={selectTask}
                   onOpenDetail={openTaskDetail}
+                  dragPreview={ganttDrag.preview?.taskId === task.id ? ganttDrag.preview : null}
+                  onBarPointerDown={ganttDrag.beginDrag}
                 />
               );
             })}
+            {ganttDrag.preview && schedule ? (
+              <DragTooltip
+                preview={ganttDrag.preview}
+                timeline={timeline}
+                calendar={project.calendar}
+                rows={rows}
+                taskById={schedule.byId}
+              />
+            ) : null}
             <DependencyLayer
               timeline={timeline}
               height={rowsHeight}

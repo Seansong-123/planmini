@@ -259,3 +259,34 @@ describe('GanttChart 缩放锚点（Ctrl+滚轮日期不跳）', () => {
     });
   });
 });
+
+describe('GanttChart 拖拽移动集成（M5-2）', () => {
+  it('条上按下 → window move/up：写 SNET、tooltip 显示新开始、一次历史', async () => {
+    await seedAndLoad(STANDARD);
+    render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
+    await screen.findByTestId('gantt-bar-t2');
+    const bar = screen.getByTestId('gantt-bar-t2');
+    fireEvent(bar, new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 100 + 5 * 32, bubbles: true }));
+    expect(screen.getByTestId('gantt-drag-tooltip').textContent).toContain('2026-01-19');
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 100 + 5 * 32, bubbles: true }));
+    const store = useProjectStore.getState();
+    const written = store.project?.tasks.find((t) => t.id === 't2');
+    expect(written?.constraint).toEqual({ type: 'SNET', date: '2026-01-19' });
+    expect(store.history.undo).toHaveLength(1);
+    expect(screen.queryByTestId('gantt-drag-tooltip')).toBeNull();
+  });
+
+  it('拖右端热区改工期：+4 日历日 → 工期 7', async () => {
+    await seedAndLoad(STANDARD);
+    render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
+    await screen.findByTestId('gantt-bar-t1');
+    const resize = screen.getByTestId('gantt-hot-resize-t1');
+    fireEvent(resize, new MouseEvent('pointerdown', { clientX: 500, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 500 + 4 * 32, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 500 + 4 * 32, bubbles: true }));
+    const store = useProjectStore.getState();
+    expect(store.project?.tasks.find((t) => t.id === 't1')?.duration).toBe(7);
+    expect(store.history.undo[0]?.label).toBe('调整工期');
+  });
+});
