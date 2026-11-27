@@ -1,3 +1,15 @@
+=== PlanMini M2 verify（最终运行）===
+date: 2026-11-28 01:30:02 +0800
+command: pnpm verify = eslint + prettier --check + typecheck + test + build
+exit: 0
+
+--- 测试计数 ---
+core（TZ=Asia/Shanghai 与 TZ=America/Los_Angeles 各跑一遍）: 130 passed x2
+importer: 34 passed
+web: 79 passed
+exporter: 1 passed
+
+--- 完整输出 ---
 
 > planmini@0.1.0 verify /Users/sung/.zcode/workspace/affdaa12-de42-45bc-b6d8-9b0fc7277a58/project-mini
 > pnpm lint && pnpm typecheck && pnpm test && pnpm build
@@ -168,3 +180,10 @@ apps/web build: - Using dynamic import() to code-split the application
 apps/web build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 apps/web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
 apps/web build: Done
+
+=== M2-6 验收清单（docs/本地文件导入方案.md 第 5 节）逐项自测 ===
+[x] 1. 导入 10 任务/3 级 WBS/FS-SS-FF-SF/1 里程碑 XML：fixtures/sample-project.xml → mppXml.test.ts 15 用例 + importReport.test.ts 装配用例，断言任务数 10、依赖 5、里程碑 1、三级父子正确
+[x] 2. 重算日期与原始日期差异 ≤ 1 工作日，差异报告逐条列出：importReport.test.ts dateDiffs=[] 且关键日期逐一核对；ImportWizard 第 2 步渲染差异表（import-date-diffs）
+[x] 3. 导入 PlanMini 模板 Excel：excelImport.test.ts 名称/工期/前置/进度(50)/负责人(张三)/备注完整；ImportWizard Excel 全流程端到端通过
+[x] 4. 非法依赖/循环依赖不崩溃、原因清晰：CYCLE 用例 ok=false+错误码 CYCLE；断链依赖 DEPENDENCY_SKIPPED 跳过并写入报告；损坏 XML 返回 FILE_CORRUPT
+[x] 5. 原生 .mpp 明确拒绝：MPP_REJECT_MESSAGE 提示『另存为 XML 或 Excel』，向导第 1 步用例断言不进入预览
