@@ -9,7 +9,7 @@ import { useAutosave } from '../hooks/useAutosave';
 import { TopBar } from '../components/layout/TopBar';
 import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
 import { ImportWizard } from '../components/import/ImportWizard';
-import { WbsTable } from '../components/wbs/WbsTable';
+import { WbsEditor } from '../components/wbs/WbsEditor';
 
 export function ProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -56,8 +56,8 @@ export function ProjectEditorPage() {
         onOpenImport={() => setImportOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">
-          <WbsTable />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <WbsEditor />
         </div>
         <aside
           className="flex w-80 shrink-0 items-center justify-center border-l border-slate-200 bg-white text-sm text-slate-400"

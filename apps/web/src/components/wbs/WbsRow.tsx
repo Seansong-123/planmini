@@ -4,9 +4,10 @@
  * 叶子行双击进入编辑（名称/类型/工期/负责人/进度/备注/前置任务）；
  * 关键列红点；选中高亮 bg-blue-50。
  */
-import type { CSSProperties, MouseEvent } from 'react';
+import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { Dependency, ScheduledTask } from '@planmini/core';
 import { formatPredecessorText } from '../../lib/predecessorText';
+import type { DropPosition } from '../../lib/taskTreeOps';
 import type { EditableField, EditingCell } from '../../store/uiStore';
 import { WbsCellEditor } from './WbsCellEditor';
 import { WBS_COLUMNS, WBS_ROW_HEIGHT, type WbsColumnField } from './wbsColumns';
@@ -23,6 +24,11 @@ const LEAF_EDITABLE: EditableField[] = [
   'predecessors',
 ];
 
+const DROP_HINT_SHADOW: Record<'before' | 'after', string> = {
+  before: 'inset 0 2px 0 #2F6BFF',
+  after: 'inset 0 -2px 0 #2F6BFF',
+};
+
 interface WbsRowProps {
   task: ScheduledTask;
   selected: boolean;
@@ -31,6 +37,10 @@ interface WbsRowProps {
   /** 关键路径开关关闭时隐藏红点 */
   criticalVisible: boolean;
   editingCell: EditingCell | null;
+  draggable: boolean;
+  isDragging: boolean;
+  /** 拖拽落点提示：目标行前/后/内部 */
+  dropHint: DropPosition | null;
   style?: CSSProperties;
   onSelect(taskId: string): void;
   onToggleCollapse(taskId: string): void;
@@ -38,6 +48,10 @@ interface WbsRowProps {
   /** 提交编辑值；返回错误信息（红框）或 null（成功关闭） */
   onCommitEdit(cell: EditingCell, raw: string): string | null;
   onEndEdit(): void;
+  onDragStart(taskId: string, event: DragEvent<HTMLDivElement>): void;
+  onDragOver(taskId: string, event: DragEvent<HTMLDivElement>): void;
+  onDrop(taskId: string, event: DragEvent<HTMLDivElement>): void;
+  onDragEnd(): void;
 }
 
 export function canEditCell(field: WbsColumnField, task: ScheduledTask): boolean {
@@ -100,12 +114,19 @@ export function WbsRow({
   wbsByTaskId,
   criticalVisible,
   editingCell,
+  draggable,
+  isDragging,
+  dropHint,
   style,
   onSelect,
   onToggleCollapse,
   onBeginEdit,
   onCommitEdit,
   onEndEdit,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }: WbsRowProps) {
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
     event.stopPropagation();
@@ -115,6 +136,13 @@ export function WbsRow({
   const editingField: WbsColumnField | null = editingCell?.taskId === task.id
     ? (editingCell.field as WbsColumnField)
     : null;
+
+  const dropStyle: CSSProperties =
+    dropHint === 'inside'
+      ? { boxShadow: undefined }
+      : dropHint === 'before' || dropHint === 'after'
+        ? { boxShadow: DROP_HINT_SHADOW[dropHint] }
+        : {};
 
   const renderNameCell = (width: number): JSX.Element => (
     <div
@@ -207,10 +235,17 @@ export function WbsRow({
       data-testid={`wbs-row-${task.wbs}`}
       data-task-id={task.id}
       onClick={handleClick}
+      draggable={draggable}
+      onDragStart={(event) => onDragStart(task.id, event)}
+      onDragOver={(event) => onDragOver(task.id, event)}
+      onDrop={(event) => onDrop(task.id, event)}
+      onDragEnd={onDragEnd}
       className={`flex items-center border-b border-slate-100 ${
         task.isSummary ? 'bg-slate-50 font-semibold text-slate-900' : 'text-slate-700'
-      } ${selected ? 'bg-blue-50' : ''}`}
-      style={{ height: WBS_ROW_HEIGHT, minWidth: 0, ...style }}
+      } ${selected ? 'bg-blue-50' : ''} ${dropHint === 'inside' ? 'bg-blue-100' : ''} ${
+        isDragging ? 'opacity-50' : ''
+      }`}
+      style={{ height: WBS_ROW_HEIGHT, minWidth: 0, ...dropStyle, ...style }}
     >
       {WBS_COLUMNS.map((col) => {
         if (col.field === 'name') return renderNameCell(col.width);

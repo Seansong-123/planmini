@@ -1,22 +1,31 @@
 /**
- * WBS 树表（主文档 2.3 / 12.4 M3-1）。
- * 11 列、行高 32px、表头吸顶、@tanstack/react-virtual 虚拟滚动。
+ * WBS 树表（主文档 2.3 / 12.4 M3-1/M3-3）。
+ * 11 列、行高 32px、表头吸顶、@tanstack/react-virtual 虚拟滚动、拖拽排序（插入线）。
  * WBS/开始/完成/关键列只读自 schedule 结果，不读持久化字段。
  */
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { DragEvent } from 'react';
 import type { Dependency } from '@planmini/core';
+import { computeDropPosition, type DropPosition } from '../../lib/taskTreeOps';
 import { computeVisibleRows } from '../../lib/wbsRows';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
 import { useWbsEditing } from '../../hooks/useWbsEditing';
+import { useWbsStructure } from '../../hooks/useWbsStructure';
 import { WbsRow } from './WbsRow';
 import { WBS_COLUMNS, WBS_HEADER_HEIGHT, WBS_ROW_HEIGHT, WBS_TABLE_MIN_WIDTH } from './wbsColumns';
 
 /** jsdom 等无 ResizeObserver 环境下的可视窗口回退值；浏览器中由实测接管 */
 const INITIAL_VIEWPORT = { width: WBS_TABLE_MIN_WIDTH, height: 512 };
 const OVERSCAN = 8;
+const EXPAND_DELAY_MS = 400;
 const EMPTY_DEPENDENCIES: Dependency[] = [];
+
+interface DropTarget {
+  taskId: string;
+  position: DropPosition;
+}
 
 export function WbsTable() {
   const schedule = useProjectStore((state) => state.schedule);
@@ -29,7 +38,12 @@ export function WbsTable() {
   const endEdit = useUiStore((state) => state.endEdit);
   const showCritical = useUiStore((state) => state.showCritical);
   const { commit } = useWbsEditing();
+  const structure = useWbsStructure();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const [dragSourceId, setDragSourceId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const rows = useMemo(() => (schedule ? computeVisibleRows(schedule.tasks) : []), [schedule]);
   const wbsByTaskId = useMemo(() => {
@@ -46,6 +60,59 @@ export function WbsTable() {
     scrollMargin: WBS_HEADER_HEIGHT,
     initialRect: INITIAL_VIEWPORT,
   });
+
+  const clearExpandTimer = useCallback((): void => {
+    if (expandTimerRef.current !== null) {
+      clearTimeout(expandTimerRef.current);
+      expandTimerRef.current = null;
+    }
+  }, []);
+
+  const clearDragState = useCallback((): void => {
+    setDragSourceId(null);
+    setDropTarget(null);
+    clearExpandTimer();
+  }, [clearExpandTimer]);
+
+  const handleDragStart = useCallback((taskId: string, event: DragEvent<HTMLDivElement>) => {
+    event.dataTransfer?.setData('text/plain', taskId);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    setDragSourceId(taskId);
+  }, []);
+
+  const handleDragOver = useCallback(
+    (taskId: string, event: DragEvent<HTMLDivElement>): void => {
+      if (!dragSourceId) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const rect = event.currentTarget.getBoundingClientRect();
+      const position = computeDropPosition(event.clientY, rect);
+      setDropTarget((prev) =>
+        prev?.taskId === taskId && prev.position === position ? prev : { taskId, position },
+      );
+      clearExpandTimer();
+      const task = schedule?.byId[taskId];
+      if (task?.isSummary && task.collapsed === true && position === 'inside') {
+        // 悬停 400ms 自动展开（主文档 2.3.2）
+        expandTimerRef.current = setTimeout(() => {
+          expandTimerRef.current = null;
+          toggleCollapse(taskId);
+        }, EXPAND_DELAY_MS);
+      }
+    },
+    [clearExpandTimer, dragSourceId, schedule, toggleCollapse],
+  );
+
+  const handleDrop = useCallback(
+    (taskId: string, event: DragEvent<HTMLDivElement>): void => {
+      event.preventDefault();
+      if (dragSourceId && dropTarget?.taskId === taskId) {
+        structure.moveByDrag(dragSourceId, dropTarget.taskId, dropTarget.position);
+      }
+      clearDragState();
+    },
+    [clearDragState, dragSourceId, dropTarget, structure],
+  );
 
   return (
     <div className="flex h-full flex-col overflow-hidden" data-testid="wbs-table">
@@ -80,6 +147,9 @@ export function WbsTable() {
                   wbsByTaskId={wbsByTaskId}
                   criticalVisible={showCritical}
                   editingCell={editingCell}
+                  draggable={!editingCell}
+                  isDragging={dragSourceId === task.id}
+                  dropHint={dropTarget?.taskId === task.id ? dropTarget.position : null}
                   style={{
                     position: 'absolute',
                     top: 0,
@@ -92,6 +162,10 @@ export function WbsTable() {
                   onBeginEdit={beginEdit}
                   onCommitEdit={commit}
                   onEndEdit={endEdit}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  onDragEnd={clearDragState}
                 />
               );
             })}
