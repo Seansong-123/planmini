@@ -1,6 +1,14 @@
+# dependencies
 node_modules
+
+# build output
 dist
+coverage
+
+# logs & misc
 *.log
 .DS_Store
+*.local
+
+# reports keep tracked; only temp files ignored
 docs/reports/*.tmp
-coverage
