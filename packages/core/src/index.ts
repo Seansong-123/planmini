@@ -1,6 +1,25 @@
 /**
- * @planmini/core 占位导出。
- * M1 将替换为领域模型与调度引擎的公共 API：
- * schedule / validateProject / buildTree / computeWbsCodes。
+ * @planmini/core 公共 API。
+ * M1 按任务逐步补全：schedule / validateProject / buildTree / computeWbsCodes。
  */
+export type {
+  ConstraintType,
+  Dependency,
+  DependencyType,
+  GanttViewModel,
+  ISODate,
+  Project,
+  ScheduleError,
+  ScheduleResult,
+  ScheduleWarning,
+  ScheduledTask,
+  Task,
+  TaskConstraint,
+  TaskNode,
+  TaskType,
+  ValidationIssue,
+  ValidationResult,
+  WorkCalendar,
+} from './types';
+export { validateProject } from './validation';
 export const CORE_VERSION = '0.1.0';
