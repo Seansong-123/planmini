@@ -14,5 +14,9 @@
 | 2026-11-27 | D-30 | MSO 冲突警告：任务存在依赖且最终开始 ≠ MSO 日期（依赖推着走）或 ≠ 依赖推导开始（约束压着依赖）任一成立即发 CONSTRAINT_CONFLICT | 同时覆盖主文档 4.7（依赖要求更晚取更晚+警告）与 4.9 CON-02（MSO 晚于依赖按 MSO 开始+警告）两个方向 |
 | 2026-11-27 | D-31 | 覆盖率统计排除 src/index.ts（纯再导出）与 src/types.ts（纯类型，无运行时代码）；阈值按主文档 4.9 只设 statements ≥90 / branches ≥85 | 避免无逻辑文件的 0% 拉低均值；两文件行为由 index.test.ts 公共 API 测试兜底 |
 | 2026-11-27 | D-32 | 性能测试在测试内先预热跑一次再计时，阈值 200ms；实测非插桩 ~40ms、coverage 插桩下 ~186ms | v8 插桩会放大约 5 倍耗时；预热排除 JIT 干扰，两档实测均低于主文档 4.10 阈值 |
-| 2026-11-28 | D-33 | M2 依赖落地：web 增 zustand@5/immer@11/dexie@4/react-router-dom@7/nanoid@6 + devDep fake-indexeddb@6；importer 包增 exceljs@4.4/nanoid@6，web 增 @planmini/importer 引用 | 全部在主文档 3.2 白名单内；react-router-dom 即 D-23 预留的 M2 路由方案；nanoid 同为 types.ts 约定的 ID 生成器 |
+| 2026-11-28 | D-33 | M2 依赖落地：web 增 zustand@5/immer@11/dexie@4/react-router-dom@7/nanoid@6 + devDep fake-indexeddb@6；importer 包增 exceljs@4.4/nanoid@6，web 增 @planmini/importer 引用；web 后补 devDep exceljs@4.4（测试内现场生成模板 Excel 用） | 全部在主文档 3.2 白名单内；react-router-dom 即 D-23 预留的 M2 路由方案；nanoid 同为 types.ts 约定的 ID 生成器 |
 | 2026-11-28 | D-34 | 日历模板语义：5x8=周一~五、6x8=周一~六、7x8=周一~日，均为 8 小时/天 | 主文档只给模板名未给语义；按行业惯例 6x8 含周六、7x8 全周 |
+| 2026-11-28 | D-35 | MS Project XML 约束映射：0=ASAP/2=SNET/4=FNET/6=MSO 直映；1=ALAP→ASAP、3=SNLT→SNET、5=FNLT→SNET、7=MFO→ASAP，全部带 CONSTRAINT_MAPPED 警告；PredecessorLink Type 0=FF/1=FS/2=SF/3=SS；LinkLag 按十分之一分钟折算工作日（四舍五入警告） | 导入方案第 3 节要求「映射 ASAP/SNET 并警告」「真实样本校准」；MSPDI 枚举按 Microsoft msdpi 文档口径 |
+| 2026-11-28 | D-36 | 导入装配：摘要任务工期/依赖忽略（SUMMARY_IGNORED）；「保留导入日期」对重算早于导入日期的叶子任务写 SNET（SNET 只能推迟、不能提前，故只处理该方向）；导入文件中 WBS/资源/成本/基线一律重算或列入 ignored 报告 | 导入方案第 4 节规则 3/4/5；SNET 语义按 core 正推公式（下限约束） |
+| 2026-11-28 | D-37 | web 测试环境 jsdom 的 File/Blob 对跨 realm 二进制（Node Buffer）不可靠：测试内用 Uint8Array.from 拷贝为本 realm 视图再构造 File；编辑页卸载清理改为「saveNow 后仅当 store 仍持有本项目才 closeProject」 | jsdom 会把无法识别的 part 字符串化导致 zip 截断损坏；编辑页守卫同时修复真实场景快速切换项目误清状态的问题 |
+| 2026-11-28 | D-38 | M2 测试规模：core 130×2（双时区）/ importer 34 / web 79，pnpm verify 全绿；M2-6 fixture 用 10 任务 3 级 WBS XML + 测试内 ExcelJS 现场生成模板 Excel（导入方案第 3 节「真实样本校准」在无真实 MS Project 导出文件时以自建 fixture 等价覆盖） | 任务指令允许测试内现场生成 Excel；真实 MS Project XML 样本留待用户侧 UAT 补充校准 |
