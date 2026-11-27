@@ -30,6 +30,13 @@ function row(wbs: string): HTMLElement {
 }
 
 describe('WbsTable 列与只读渲染（M3-1）', () => {
+  it('滚动容器可键盘聚焦（tabIndex=0，axe scrollable-region-focusable，M7-4 回归）', async () => {
+    await setup({ tasks: [{ id: 'a', name: '需求分析', duration: 3 }] });
+    const scroll = screen.getByTestId('wbs-scroll');
+    expect(scroll.getAttribute('tabindex')).toBe('0');
+    expect(scroll.getAttribute('aria-label')).toBe('WBS 任务列表');
+  });
+
   it('渲染 11 列表头，列名与顺序符合主文档 2.3.1', async () => {
     await setup({ tasks: [{ id: 'a', name: '需求分析', duration: 3 }] });
     const header = screen.getByTestId('wbs-header');

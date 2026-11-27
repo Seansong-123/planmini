@@ -130,7 +130,14 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden" data-testid="wbs-table">
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto" data-testid="wbs-scroll">
+      {/* tabIndex=0：可滚动区域必须可键盘聚焦（axe scrollable-region-focusable） */}
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-auto"
+        tabIndex={0}
+        aria-label="WBS 任务列表"
+        data-testid="wbs-scroll"
+      >
         <div style={{ width: WBS_TABLE_MIN_WIDTH }}>
           <div
             data-testid="wbs-header"

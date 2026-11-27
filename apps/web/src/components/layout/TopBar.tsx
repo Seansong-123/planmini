@@ -20,7 +20,8 @@ const SAVE_STATUS_LABEL: Record<SaveStatus, string> = {
 };
 
 const SAVE_STATUS_CLASS: Record<SaveStatus, string> = {
-  saved: 'text-green-600',
+  // green-800 对白底对比度 5.6:1，满足 WCAG AA（green-600 仅 3.3:1，axe serious）
+  saved: 'text-green-800',
   saving: 'text-slate-500',
   error: 'text-red-600',
 };

@@ -81,6 +81,14 @@ function stubScrollLeft(el: HTMLElement, initial: number): { get: () => number }
 }
 
 describe('GanttChart 标准算例渲染（M4-2/M4-3）', () => {
+  it('滚动容器可键盘聚焦（tabIndex=0，axe scrollable-region-focusable，M7-4 回归）', async () => {
+    await seedAndLoad(STANDARD);
+    render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
+    const scroll = await screen.findByTestId('gantt-scroll');
+    expect(scroll.getAttribute('tabindex')).toBe('0');
+    expect(scroll.getAttribute('aria-label')).toBe('甘特图');
+  });
+
   it('关键任务红条、非关键蓝条、里程碑菱形、依赖箭头着色正确', async () => {
     await seedAndLoad(STANDARD);
     render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);

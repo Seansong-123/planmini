@@ -274,7 +274,14 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
           label="摘要"
         />
       </div>
-      <div ref={rightScrollRef} className="min-h-0 flex-1 overflow-auto" data-testid="gantt-scroll">
+      {/* tabIndex=0：可滚动区域必须可键盘聚焦（axe scrollable-region-focusable） */}
+      <div
+        ref={rightScrollRef}
+        className="min-h-0 flex-1 overflow-auto"
+        tabIndex={0}
+        aria-label="甘特图"
+        data-testid="gantt-scroll"
+      >
         <div style={{ width: timeline.totalWidth }}>
           <GanttHeader timeline={timeline} />
           <div
