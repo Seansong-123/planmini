@@ -2,10 +2,11 @@
  * WBS 树表（主文档 2.3 / 12.4 M3-1/M3-3）。
  * 11 列、行高 32px、表头吸顶、@tanstack/react-virtual 虚拟滚动、拖拽排序（插入线）。
  * WBS/开始/完成/关键列只读自 schedule 结果，不读持久化字段。
+ * M4：外层可传入 scrollRef，供左右面板滚动同步（GanttChart）使用。
  */
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { DragEvent } from 'react';
+import type { DragEvent, RefObject } from 'react';
 import type { Dependency } from '@planmini/core';
 import { computeDropPosition, type DropPosition } from '../../lib/taskTreeOps';
 import { computeVisibleRows } from '../../lib/wbsRows';
@@ -27,7 +28,17 @@ interface DropTarget {
   position: DropPosition;
 }
 
-export function WbsTable() {
+export interface WbsTableProps {
+  /**
+   * 外部滚动容器引用：与右侧甘特图做 scrollTop 同步（M4-4）。
+   * 类型用 RefObject<HTMLDivElement> 而非 RefObject<HTMLDivElement | null>：
+   * TS 5.6 strictNullChecks 下后者与前者结构相同却判不可赋值（useRef<HTMLDivElement|null>
+   * 产出的 MutableRefObject 可正常赋给本类型）。
+   */
+  outerScrollRef?: RefObject<HTMLDivElement> | undefined;
+}
+
+export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const schedule = useProjectStore((state) => state.schedule);
   const dependencies =
     useProjectStore((state) => state.project?.dependencies) ?? EMPTY_DEPENDENCIES;
@@ -40,7 +51,8 @@ export function WbsTable() {
   const showCritical = useUiStore((state) => state.showCritical);
   const { commit } = useWbsEditing();
   const structure = useWbsStructure();
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fallbackRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = outerScrollRef ?? fallbackRef;
 
   const [dragSourceId, setDragSourceId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);

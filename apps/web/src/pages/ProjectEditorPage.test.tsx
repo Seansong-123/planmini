@@ -46,10 +46,11 @@ describe('ProjectEditorPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('topbar-project-name').textContent).toBe('编辑页项目');
     });
-    // 空项目：三步引导 + 工具栏；右侧为甘特占位面板，底部状态栏
+    // 空项目：三步引导 + 工具栏；右侧为甘特图（M4），底部状态栏
     expect(screen.getByTestId('empty-guide')).toBeTruthy();
     expect(screen.getByTestId('wbs-toolbar')).toBeTruthy();
-    expect(screen.getByTestId('gantt-placeholder')).toBeTruthy();
+    expect(screen.getByTestId('gantt-chart')).toBeTruthy();
+    expect(screen.getByTestId('panel-divider')).toBeTruthy();
     expect(screen.getByTestId('statusbar')).toBeTruthy();
     expect(screen.getByTestId('topbar-back')).toBeTruthy();
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');

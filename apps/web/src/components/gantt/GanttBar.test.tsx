@@ -8,7 +8,6 @@ import { makeScheduled } from '../../test-helpers/scheduled';
 import { buildTimeline, viewportRange } from './timeline';
 import { GanttBar } from './GanttBar';
 import { GanttRow } from './GanttRow';
-import { COLOR_BAR_SELECTED } from './ganttConstants';
 
 const VIEW = viewportRange('2026-01-05', '2026-02-09');
 const timeline = buildTimeline(VIEW.viewStart, VIEW.viewEnd, 'day');

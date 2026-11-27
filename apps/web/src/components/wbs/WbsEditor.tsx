@@ -1,8 +1,10 @@
 /**
  * WBS 编辑工作区（主文档 2.3.2 / 2.7 / 12.4 M3-4）。
  * 工具栏 + 树表 + 删除二次确认 + 操作提示 + 空项目三步引导 + 键盘快捷键。
+ * M4：外层可传入 scrollRef（转交 WbsTable），供左右面板滚动同步使用。
  */
 import { useCallback, useState } from 'react';
+import type { RefObject } from 'react';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
@@ -12,7 +14,12 @@ import { EmptyProjectGuide } from './EmptyProjectGuide';
 import { WbsTable } from './WbsTable';
 import { WbsToolbar } from './WbsToolbar';
 
-export function WbsEditor() {
+export interface WbsEditorProps {
+  /** WBS 滚动容器引用（与右侧甘特图同步 scrollTop） */
+  scrollRef?: RefObject<HTMLDivElement> | undefined;
+}
+
+export function WbsEditor({ scrollRef }: WbsEditorProps) {
   const structure = useWbsStructure();
   const projectTasks = useProjectStore((state) => state.project?.tasks);
   const notice = useUiStore((state) => state.notice);
@@ -61,7 +68,7 @@ export function WbsEditor() {
         <EmptyProjectGuide onAddFirstTask={() => structure.addTaskAfter(null)} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <WbsTable />
+          <WbsTable outerScrollRef={scrollRef} />
         </div>
       )}
       <Dialog

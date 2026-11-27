@@ -1,9 +1,11 @@
 /**
  * UI 状态 Store（主文档 5.1：选中态属于 UI 状态，不进入撤销历史）。
- * 行内编辑目标、关键路径开关、临时提示信息。
+ * 行内编辑目标、关键路径开关、临时提示信息、甘特缩放级别、左侧面板宽度。
  * 复制剪贴板见 clipboard.ts（模块级，不进 store）。
  */
 import { create } from 'zustand';
+import { PANEL_DEFAULT_WIDTH, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '../components/layout/layoutConstants';
+import type { GanttZoom } from '../lib/ganttZoom';
 
 /** 行内可编辑字段（与 wbsColumns 的 editable 标记配合） */
 export type EditableField =
@@ -16,13 +18,23 @@ export interface EditingCell {
 
 const NOTICE_DURATION_MS = 4000;
 
+function clampPanelWidth(width: number): number {
+  return Math.min(Math.max(width, PANEL_MIN_WIDTH), PANEL_MAX_WIDTH);
+}
+
 interface UiStoreState {
   editingCell: EditingCell | null;
   showCritical: boolean;
   notice: string | null;
+  /** 甘特缩放级别（主文档 2.4.1：日/周/月/季） */
+  zoomLevel: GanttZoom;
+  /** 左侧 WBS 面板宽度（可拖拽 480–900px） */
+  leftPanelWidth: number;
   beginEdit(cell: EditingCell): void;
   endEdit(): void;
   toggleShowCritical(): void;
+  setZoomLevel(zoom: GanttZoom): void;
+  setLeftPanelWidth(width: number): void;
   /** 显示临时提示（如粘贴丢弃依赖），4 秒后自动清除 */
   showNotice(message: string): void;
   clearNotice(): void;
@@ -34,11 +46,17 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   editingCell: null,
   showCritical: true,
   notice: null,
+  zoomLevel: 'day',
+  leftPanelWidth: PANEL_DEFAULT_WIDTH,
 
   beginEdit: (cell) => set({ editingCell: cell }),
   endEdit: () => set({ editingCell: null }),
 
   toggleShowCritical: () => set((state) => ({ showCritical: !state.showCritical })),
+
+  setZoomLevel: (zoom) => set({ zoomLevel: zoom }),
+
+  setLeftPanelWidth: (width) => set({ leftPanelWidth: clampPanelWidth(width) }),
 
   showNotice: (message) => {
     if (noticeTimer !== null) clearTimeout(noticeTimer);
@@ -60,5 +78,11 @@ export const useUiStore = create<UiStoreState>()((set) => ({
 
 /** 测试用：重置 UI store */
 export function resetUiStoreForTests(): void {
-  useUiStore.setState({ editingCell: null, showCritical: true, notice: null });
+  useUiStore.setState({
+    editingCell: null,
+    showCritical: true,
+    notice: null,
+    zoomLevel: 'day',
+    leftPanelWidth: PANEL_DEFAULT_WIDTH,
+  });
 }

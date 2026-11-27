@@ -1,10 +1,13 @@
 /**
- * WBS 工具栏（主文档 2.3.2 / 12.4 M3-4）。
+ * WBS 工具栏（主文档 2.3.2 / 12.4 M3-4 / 2.4.2 M4）。
  * 添加任务 / 添加子任务 / 添加里程碑 / 删除 / 升级 / 降级；
- * 链接（M5）与缩放（M4）为占位禁用按钮；关键路径开关控制红点列。
+ * 链接（M5）为占位禁用按钮；缩放（日/周/月/季）控制右侧甘特图；
+ * 关键路径开关控制红点列与甘特红色高亮。
  */
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
+import { GANTT_ZOOM_LABELS, GANTT_ZOOM_ORDER } from '../../lib/ganttZoom';
+import { TOOLBAR_HEIGHT } from '../layout/layoutConstants';
 import type { WbsStructureApi } from '../../hooks/useWbsStructure';
 
 interface WbsToolbarProps {
@@ -22,10 +25,13 @@ export function WbsToolbar({ structure, onRequestDelete }: WbsToolbarProps) {
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const showCritical = useUiStore((state) => state.showCritical);
   const toggleShowCritical = useUiStore((state) => state.toggleShowCritical);
+  const zoomLevel = useUiStore((state) => state.zoomLevel);
+  const setZoomLevel = useUiStore((state) => state.setZoomLevel);
 
   return (
     <div
       className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2"
+      style={{ height: TOOLBAR_HEIGHT }}
       data-testid="wbs-toolbar"
     >
       <button
@@ -97,15 +103,23 @@ export function WbsToolbar({ structure, onRequestDelete }: WbsToolbarProps) {
       >
         关键路径
       </button>
-      <button
-        type="button"
-        className={PLACEHOLDER_CLASS}
-        disabled
-        title="缩放将在 M4 提供"
-        data-testid="toolbar-zoom"
-      >
-        缩放
-      </button>
+      <div className="flex items-center gap-1" data-testid="toolbar-zoom">
+        {GANTT_ZOOM_ORDER.map((zoom) => (
+          <button
+            key={zoom}
+            type="button"
+            className={`rounded border px-2 py-1.5 text-sm ${
+              zoomLevel === zoom
+                ? 'border-blue-200 bg-blue-50 text-blue-700'
+                : 'border-slate-300 text-slate-700 hover:bg-slate-100'
+            }`}
+            data-testid={`toolbar-zoom-${zoom}`}
+            onClick={() => setZoomLevel(zoom)}
+          >
+            {GANTT_ZOOM_LABELS[zoom]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

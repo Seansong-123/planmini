@@ -7,7 +7,6 @@ import type { Dependency } from '@planmini/core';
 import { buildTimeline, viewportRange } from './timeline';
 import { DependencyLayer } from './DependencyLayer';
 import type { LinkEndpointBox } from './linkRouting';
-import { COLOR_LINK_CRITICAL, COLOR_LINK_NORMAL } from './ganttConstants';
 
 const VIEW = viewportRange('2026-01-05', '2026-02-09');
 const timeline = buildTimeline(VIEW.viewStart, VIEW.viewEnd, 'day');

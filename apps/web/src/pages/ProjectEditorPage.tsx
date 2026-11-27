@@ -1,26 +1,28 @@
 /**
- * 项目编辑页（M3）。
- * 顶部栏 + 主工作区（左 WBS 树表 / 右甘特占位面板）+ 底部状态栏。
- * 甘特图在 M4 渲染；占位面板展示当前选中任务（左右选中态同步）。
+ * 项目编辑页（M3 表 + M4 甘特图）。
+ * 顶部栏 + 主工作区（左 WBS 树表 / 可拖拽分隔条 / 右甘特图）+ 底部状态栏。
+ * 左面板默认 640px（可拖 480–900px）；左右滚动同步由 GanttChart 内部处理。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { closeProject, useProjectStore } from '../store/projectStore';
 import { useAutosave } from '../hooks/useAutosave';
+import { useUiStore } from '../store/uiStore';
 import { TopBar } from '../components/layout/TopBar';
 import { StatusBar } from '../components/layout/StatusBar';
+import { PanelDivider } from '../components/layout/PanelDivider';
 import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
 import { ImportWizard } from '../components/import/ImportWizard';
 import { WbsEditor } from '../components/wbs/WbsEditor';
+import { GanttChart } from '../components/gantt/GanttChart';
 
 export function ProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
   const loadStatus = useProjectStore((state) => state.loadStatus);
   const projectName = useProjectStore((state) => state.project?.name ?? null);
-  const selectedTask = useProjectStore((state) => {
-    const id0 = state.selectedTaskId;
-    return id0 ? (state.schedule?.byId[id0] ?? null) : null;
-  });
+  const leftPanelWidth = useUiStore((state) => state.leftPanelWidth);
+  const setLeftPanelWidth = useUiStore((state) => state.setLeftPanelWidth);
+  const leftScrollRef = useRef<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -62,18 +64,11 @@ export function ProjectEditorPage() {
         onOpenImport={() => setImportOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <WbsEditor />
+        <div className="flex min-w-0 flex-col" style={{ width: leftPanelWidth, flex: '0 0 auto' }}>
+          <WbsEditor scrollRef={leftScrollRef} />
         </div>
-        <aside
-          className="flex w-80 shrink-0 flex-col items-center justify-center gap-2 border-l border-slate-200 bg-white text-sm text-slate-400"
-          data-testid="gantt-placeholder"
-        >
-          <span>甘特图将在 M4 提供</span>
-          <span className="text-xs text-slate-500" data-testid="gantt-selected">
-            {selectedTask ? `当前选中：${selectedTask.wbs} ${selectedTask.name}` : '未选中任务'}
-          </span>
-        </aside>
+        <PanelDivider width={leftPanelWidth} onResize={setLeftPanelWidth} />
+        <GanttChart leftScrollRef={leftScrollRef} />
       </div>
       <StatusBar />
       <ProjectSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />

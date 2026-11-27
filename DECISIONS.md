@@ -26,3 +26,4 @@
 | 2026-11-28 | D-42 | 结构操作把纯函数结果写入 Immer draft 前必须逐元素浅克隆（toWritableDraft）：Immer autoFreeze 冻结上一状态后，冻结对象混入新赋值数组会绕过 draft 代理，再经 draft 修改抛「object is not extensible」 | addChild 自动展开实测触发；保留 autoFreeze 安全网，只在结构操作赋值点克隆，字段编辑路径（base state 经 draft 代理）不受影响 |
 | 2026-11-28 | D-43 | WBS 表头高度 40→56px：左右面板表头等高后 scrollTop 才能直接同步且行一一对齐（12.5 M4-4 验收「左右 scrollTop 误差 ≤1px」按字面成立）；甘特缩放按钮放在 WBS 工具栏（M3 预留的「缩放」占位位置），缩放锚点由 GanttChart 在 zoom 变化时保持视口中心日期不跳 | 主文档 2.4.1 表头 56px 口径；M3 测试不断言表头高度，221 用例全绿 |
 | 2026-11-28 | D-44 | 月/季缩放按「单元宽度 ÷ 单元天数」计算每日宽度（如 40/31 px/天），X 轴起点对齐当月/当季首日；daysBetween 用 UTC 中午；表头窄格标签按宽度退化（月格 24px→「12月」、季缩放下层月格→数字） | 固定 pxPerDay 无法同时满足 2.4.1 的「40px/月、32px/季」与「任务条 x 坐标误差 ≤1px」；固定 pxPerDay 会让表头分格与任务条错位 |
+| 2026-11-28 | D-45 | 依赖箭头只绘制「虚拟窗口内渲染行」中两端可见的依赖（6.3「可视行相关」按虚拟窗口口径执行），随滚动进出窗口；ref 类 prop 一律声明为 RefObject<HTMLDivElement> 而非 RefObject<HTMLDivElement \| null> | 1,000 任务性能测试实测：按「未折叠全量行」计算会渲染全部 800 条依赖；TS 5.6 对 RefObject<T \| null>→RefObject<T> 的结构相同赋值误判不可赋值 |
