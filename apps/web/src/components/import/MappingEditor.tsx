@@ -14,7 +14,10 @@ interface MappingEditorProps {
 const COLUMN_LABEL = (index: number): string => `第 ${index + 1} 列`;
 
 export function MappingEditor({ mapping, columnCount, onChange }: MappingEditorProps) {
-  const setField = (key: keyof Omit<ExcelColumnMapping, 'headerRowCount'>, value: number | null): void => {
+  const setField = (
+    key: keyof Omit<ExcelColumnMapping, 'headerRowCount'>,
+    value: number | null,
+  ): void => {
     onChange({ ...mapping, [key]: value });
   };
 

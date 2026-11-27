@@ -53,20 +53,14 @@ export function TopBar({ onOpenSettings, onOpenImport }: TopBarProps) {
       navigate(`/project/${imported.id}`);
     } catch (error) {
       setImportError(
-        error instanceof ProjectFileError
-          ? `导入失败：${error.message}`
-          : '导入失败：文件无法解析',
+        error instanceof ProjectFileError ? `导入失败：${error.message}` : '导入失败：文件无法解析',
       );
     }
   };
 
   return (
     <header className="relative flex items-center gap-4 border-b border-slate-200 bg-white px-6 py-3">
-      <Link
-        to="/"
-        className="text-sm text-blue-600 hover:underline"
-        data-testid="topbar-back"
-      >
+      <Link to="/" className="text-sm text-blue-600 hover:underline" data-testid="topbar-back">
         返回
       </Link>
       <h1 className="text-lg font-semibold text-slate-900" data-testid="topbar-project-name">
@@ -153,7 +147,10 @@ export function TopBar({ onOpenSettings, onOpenImport }: TopBarProps) {
         ) : null}
       </div>
       {importError ? (
-        <p className="absolute top-14 right-6 rounded bg-red-50 px-3 py-2 text-xs text-red-600" data-testid="topbar-import-error">
+        <p
+          className="absolute top-14 right-6 rounded bg-red-50 px-3 py-2 text-xs text-red-600"
+          data-testid="topbar-import-error"
+        >
           {importError}
         </p>
       ) : null}

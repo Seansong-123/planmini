@@ -70,8 +70,13 @@ export function ImportPreviewStep({
       ) : null}
 
       {result.warnings.length > 0 ? (
-        <div className="rounded border border-amber-300 bg-amber-50 p-3" data-testid="import-warnings">
-          <h4 className="text-sm font-medium text-slate-800">警告（共 {result.warnings.length} 条）</h4>
+        <div
+          className="rounded border border-amber-300 bg-amber-50 p-3"
+          data-testid="import-warnings"
+        >
+          <h4 className="text-sm font-medium text-slate-800">
+            警告（共 {result.warnings.length} 条）
+          </h4>
           <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-slate-600">
             {result.warnings.slice(0, 20).map((warning, index) => (
               <li key={index} className={WARNING_COLOR[warning.code] ?? ''}>
@@ -84,7 +89,10 @@ export function ImportPreviewStep({
       ) : null}
 
       {result.ignored.length > 0 ? (
-        <div className="rounded border border-slate-200 bg-slate-50 p-3" data-testid="import-ignored">
+        <div
+          className="rounded border border-slate-200 bg-slate-50 p-3"
+          data-testid="import-ignored"
+        >
           <h4 className="text-sm font-medium text-slate-800">未导入内容</h4>
           <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-slate-500">
             {result.ignored.map((item, index) => (
@@ -136,7 +144,10 @@ export function ImportPreviewStep({
       </fieldset>
 
       {built && built.ok && built.dateDiffs.length > 0 ? (
-        <div className="rounded border border-blue-300 bg-blue-50 p-3" data-testid="import-date-diffs">
+        <div
+          className="rounded border border-blue-300 bg-blue-50 p-3"
+          data-testid="import-date-diffs"
+        >
           <h4 className="text-sm font-medium text-slate-800">
             导入日期 vs 重算日期差异（共 {built.dateDiffs.length} 条）
           </h4>
@@ -164,7 +175,10 @@ export function ImportPreviewStep({
       ) : null}
 
       {built && !built.ok ? (
-        <div className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-600" data-testid="import-build-error">
+        <div
+          className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-600"
+          data-testid="import-build-error"
+        >
           {built.errors.map((item, index) => (
             <p key={index}>{item.message}</p>
           ))}

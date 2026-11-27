@@ -2,11 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@planmini/core';
 import { projectRepository } from '../db/projectRepository';
-import {
-  AUTOSAVE_DELAY_MS,
-  resetProjectStoreForTests,
-  useProjectStore,
-} from './projectStore';
+import { AUTOSAVE_DELAY_MS, resetProjectStoreForTests, useProjectStore } from './projectStore';
 
 function makeTask(id: string, name: string, overrides: Partial<Task> = {}): Task {
   return {

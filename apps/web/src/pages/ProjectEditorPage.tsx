@@ -23,9 +23,12 @@ export function ProjectEditorPage() {
     return () => {
       // 卸载前把未落盘的修改强制保存；仅当 store 仍持有本项目时才清空，
       // 避免快速切换页面时误清下一个已加载的项目
-      void useProjectStore.getState().saveNow().then(() => {
-        if (useProjectStore.getState().project?.id === id) closeProject();
-      });
+      void useProjectStore
+        .getState()
+        .saveNow()
+        .then(() => {
+          if (useProjectStore.getState().project?.id === id) closeProject();
+        });
     };
   }, [id]);
 

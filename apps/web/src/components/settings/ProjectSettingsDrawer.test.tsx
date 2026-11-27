@@ -28,7 +28,9 @@ describe('ProjectSettingsDrawer', () => {
   it('展示项目名称、开始日期、工作日勾选与每日工时', () => {
     renderDrawer();
     expect((screen.getByTestId('settings-name') as HTMLInputElement).value).toBe('设置项目');
-    expect((screen.getByTestId('settings-start-date') as HTMLInputElement).value).toBe('2026-01-05');
+    expect((screen.getByTestId('settings-start-date') as HTMLInputElement).value).toBe(
+      '2026-01-05',
+    );
     expect(screen.getByTestId('settings-hours-per-day').textContent).toBe('8');
     expect(screen.getByTestId('workday-1')).toBeTruthy();
     expect((screen.getByTestId('workday-1') as HTMLInputElement).checked).toBe(true);
@@ -44,7 +46,9 @@ describe('ProjectSettingsDrawer', () => {
 
   it('修改开始日期写入 store', () => {
     renderDrawer();
-    fireEvent.change(screen.getByTestId('settings-start-date'), { target: { value: '2026-02-02' } });
+    fireEvent.change(screen.getByTestId('settings-start-date'), {
+      target: { value: '2026-02-02' },
+    });
     expect(useProjectStore.getState().project?.startDate).toBe('2026-02-02');
   });
 

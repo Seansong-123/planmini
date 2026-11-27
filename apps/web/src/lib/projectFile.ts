@@ -18,11 +18,7 @@ export interface PlanMiniFile {
 }
 
 export type ProjectFileErrorCode =
-  | 'BAD_JSON'
-  | 'BAD_FORMAT'
-  | 'BAD_FORMAT_VERSION'
-  | 'BAD_SCHEMA_VERSION'
-  | 'BAD_STRUCTURE';
+  'BAD_JSON' | 'BAD_FORMAT' | 'BAD_FORMAT_VERSION' | 'BAD_SCHEMA_VERSION' | 'BAD_STRUCTURE';
 
 export class ProjectFileError extends Error {
   readonly code: ProjectFileErrorCode;
@@ -63,7 +59,8 @@ function assertString(value: unknown, field: string): string {
 }
 
 function assertNumber(value: unknown, field: string): number {
-  if (typeof value !== 'number' || Number.isNaN(value)) fail('BAD_STRUCTURE', `字段 ${field} 必须为数字`);
+  if (typeof value !== 'number' || Number.isNaN(value))
+    fail('BAD_STRUCTURE', `字段 ${field} 必须为数字`);
   return value;
 }
 
@@ -76,7 +73,11 @@ function assertIsoDate(value: unknown, field: string): ISODate {
 function checkCalendar(value: unknown): Project['calendar'] {
   if (!isRecord(value)) fail('BAD_STRUCTURE', '字段 calendar 必须为对象');
   const workdays = value['workdays'];
-  if (!Array.isArray(workdays) || workdays.length === 0 || workdays.some((d) => typeof d !== 'number')) {
+  if (
+    !Array.isArray(workdays) ||
+    workdays.length === 0 ||
+    workdays.some((d) => typeof d !== 'number')
+  ) {
     fail('BAD_STRUCTURE', '字段 calendar.workdays 必须为非空数字数组');
   }
   const holidays = value['holidays'];

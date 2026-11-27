@@ -10,7 +10,12 @@ describe('Blob part 行为', () => {
     console.log('Blob [ArrayBuffer]:', new Blob([ab]).size);
     const { Buffer: NodeBuffer } = await import('node:buffer');
     const nodeBuf = NodeBuffer.from(bytes);
-    console.log('Blob [nodeBuffer]:', new Blob([nodeBuf]).size, '| realm instanceof Uint8Array:', nodeBuf instanceof Uint8Array);
+    console.log(
+      'Blob [nodeBuffer]:',
+      new Blob([nodeBuf]).size,
+      '| realm instanceof Uint8Array:',
+      nodeBuf instanceof Uint8Array,
+    );
     console.log('File [Uint8Array]:', new File([bytes], 'a').size);
     console.log('File [ArrayBuffer]:', new File([ab], 'a').size);
     const inner = new Blob([bytes]);

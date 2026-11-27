@@ -14,13 +14,7 @@ import type { ISODate, Project, ScheduleError, ScheduleResult, WorkCalendar } fr
 import { create } from 'zustand';
 import { projectRepository } from '../db/projectRepository';
 import { getTemplate, type CalendarTemplateId } from '../lib/calendarTemplates';
-import {
-  emptyHistory,
-  pushHistory,
-  redoHistory,
-  undoHistory,
-  type HistoryStacks,
-} from './history';
+import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStacks } from './history';
 
 export const AUTOSAVE_DELAY_MS = 500;
 
@@ -65,7 +59,9 @@ function cancelScheduledSave(): void {
   }
 }
 
-function historyState(history: HistoryStacks): Pick<ProjectStoreState, 'history' | 'canUndo' | 'canRedo'> {
+function historyState(
+  history: HistoryStacks,
+): Pick<ProjectStoreState, 'history' | 'canUndo' | 'canRedo'> {
   return {
     history,
     canUndo: history.undo.length > 0,
@@ -73,7 +69,10 @@ function historyState(history: HistoryStacks): Pick<ProjectStoreState, 'history'
   };
 }
 
-function computeSchedule(project: Project, previous: ScheduleResult | null): {
+function computeSchedule(
+  project: Project,
+  previous: ScheduleResult | null,
+): {
   schedule: ScheduleResult | null;
   errors: ScheduleError[];
 } {
@@ -234,15 +233,12 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
     },
 
     toggleCollapse(id) {
-      get().updateProject(
-        (draft) => {
-          const task = draft.tasks.find((t) => t.id === id);
-          if (task) {
-            task.collapsed = !task.collapsed;
-          }
-        },
-        '折叠任务',
-      );
+      get().updateProject((draft) => {
+        const task = draft.tasks.find((t) => t.id === id);
+        if (task) {
+          task.collapsed = !task.collapsed;
+        }
+      }, '折叠任务');
     },
 
     saveNow,

@@ -72,7 +72,11 @@ export function undoHistory(
 ): { stacks: HistoryStacks; project: Project } | null {
   const entry = stacks.undo[stacks.undo.length - 1];
   if (!entry) return null;
-  const redoEntry: HistoryEntry = { project: cloneProject(current), label: entry.label, at: entry.at };
+  const redoEntry: HistoryEntry = {
+    project: cloneProject(current),
+    label: entry.label,
+    at: entry.at,
+  };
   return {
     stacks: {
       undo: stacks.undo.slice(0, -1),
@@ -89,7 +93,11 @@ export function redoHistory(
 ): { stacks: HistoryStacks; project: Project } | null {
   const entry = stacks.redo[stacks.redo.length - 1];
   if (!entry) return null;
-  const undoEntry: HistoryEntry = { project: cloneProject(current), label: entry.label, at: entry.at };
+  const undoEntry: HistoryEntry = {
+    project: cloneProject(current),
+    label: entry.label,
+    at: entry.at,
+  };
   return {
     stacks: {
       undo: [...stacks.undo, undoEntry],

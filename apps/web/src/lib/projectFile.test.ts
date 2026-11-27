@@ -111,7 +111,13 @@ describe('projectFile', () => {
 
   it('parse 丢弃引用缺失任务的依赖', () => {
     const project = makeProject();
-    project.dependencies.push({ id: 'd2', predecessorId: 'ghost', successorId: 't1', type: 'SS', lag: 0 });
+    project.dependencies.push({
+      id: 'd2',
+      predecessorId: 'ghost',
+      successorId: 't1',
+      type: 'SS',
+      lag: 0,
+    });
     const text = serializeProjectFile(project);
     const parsed = parseProjectFile(text);
     expect(parsed.dependencies).toHaveLength(1);

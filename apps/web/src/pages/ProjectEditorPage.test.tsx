@@ -95,7 +95,11 @@ describe('TopBar（经编辑页渲染）', () => {
       configurable: true,
       writable: true,
     });
-    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: vi.fn(),
+      configurable: true,
+      writable: true,
+    });
   });
 
   it('撤销/重做随历史启用与禁用', async () => {
@@ -155,7 +159,9 @@ describe('TopBar（经编辑页渲染）', () => {
   it('导入非法 JSON 显示错误信息', async () => {
     await createAndRenderEditor('顶部栏项目');
     await screen.findByTestId('topbar-import-json-input');
-    const file = new File(['{"format":"other"}'], 'bad.planmini.json', { type: 'application/json' });
+    const file = new File(['{"format":"other"}'], 'bad.planmini.json', {
+      type: 'application/json',
+    });
     const input = screen.getByTestId('topbar-import-json-input') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [file] } });
     const banner = await screen.findByTestId('topbar-import-error');

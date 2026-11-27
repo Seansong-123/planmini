@@ -112,9 +112,11 @@ function stripImportFields(task: ImportTask): Task {
  * 装配任务数组：重新分配 ID（sourceKey → 新 ID）、清空摘要/里程碑工期。
  * 返回 tasks 顺序与 result.tasks 一一对应。
  */
-function buildTasks(
-  result: ImportResult,
-): { tasks: Task[]; byKey: Map<string, string>; summaryKeys: Set<string> } {
+function buildTasks(result: ImportResult): {
+  tasks: Task[];
+  byKey: Map<string, string>;
+  summaryKeys: Set<string>;
+} {
   const summaryKeys = new Set(
     result.tasks.map((t) => t.parentId).filter((p): p is string => p !== null),
   );
@@ -171,7 +173,11 @@ function buildDependencies(
 }
 
 /** 导入日期（顺延到工作日后）与重算日期差（工作日） */
-function dateDelta(imported: ISODate | undefined, recalculated: ISODate, calendar: WorkCalendar): number {
+function dateDelta(
+  imported: ISODate | undefined,
+  recalculated: ISODate,
+  calendar: WorkCalendar,
+): number {
   if (!imported || !/^\d{4}-\d{2}-\d{2}$/.test(imported)) return 0;
   const rolled = nextWorkingDay(parseDateOnly(imported), calendar);
   return workingDayDifference(rolled, parseDateOnly(recalculated), calendar);

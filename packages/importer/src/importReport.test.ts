@@ -48,9 +48,7 @@ describe('buildProjectFromImport（样例 fixture 装配）', () => {
 
   it('依赖引用重建正确（FS/SS/FF/SF 保持）', () => {
     const idByName = new Map(built.project.tasks.map((task) => [task.name, task.id]));
-    const bySuccessor = new Map(
-      built.project.dependencies.map((dep) => [dep.successorId, dep]),
-    );
+    const bySuccessor = new Map(built.project.dependencies.map((dep) => [dep.successorId, dep]));
     expect(bySuccessor.get(idByName.get('方案设计') ?? '')?.type).toBe('FS');
     expect(bySuccessor.get(idByName.get('方案设计') ?? '')?.lag).toBe(1);
     expect(bySuccessor.get(idByName.get('后端开发') ?? '')?.type).toBe('SS');
@@ -91,10 +89,7 @@ describe('buildProjectFromImport（样例 fixture 装配）', () => {
       ok: true,
       errors: [],
       projectName: '环',
-      tasks: [
-        makeTask('A'),
-        makeTask('B'),
-      ],
+      tasks: [makeTask('A'), makeTask('B')],
       dependencies: [
         { predecessorKey: 'A', successorKey: 'B', type: 'FS', lag: 0 },
         { predecessorKey: 'B', successorKey: 'A', type: 'FS', lag: 0 },
@@ -138,7 +133,9 @@ describe('buildProjectFromImport（样例 fixture 装配）', () => {
       warnings: [],
       ignored: [],
     };
-    const result = buildProjectFromImport(shifted, { calendar: { workdays: [1, 2, 3, 4, 5], holidays: [], hoursPerDay: 8 } });
+    const result = buildProjectFromImport(shifted, {
+      calendar: { workdays: [1, 2, 3, 4, 5], holidays: [], hoursPerDay: 8 },
+    });
     // B 重算开始为 01-06（A FS+0），导入日期 01-12 → 差异 -4（负数 = 重算比导入更早）
     expect(result.dateDiffs).toHaveLength(1);
     expect(result.dateDiffs[0]?.taskName).toBe('B');

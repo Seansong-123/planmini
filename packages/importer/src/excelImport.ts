@@ -67,7 +67,11 @@ type LevelField =
 
 /** 按表头文本自动识别模板列映射；缺「任务名称」列时返回 null */
 export function detectTemplateMapping(headers: string[]): ExcelColumnMapping | null {
-  const normalized = headers.map((header) => String(header ?? '').trim().toLowerCase());
+  const normalized = headers.map((header) =>
+    String(header ?? '')
+      .trim()
+      .toLowerCase(),
+  );
   const find = (names: string[]): number | null => {
     for (const name of names) {
       const index = normalized.indexOf(name.toLowerCase());
@@ -193,7 +197,12 @@ export interface ExcelImportOptions {
   projectName?: string;
 }
 
-function failure(message: string, warnings: ImportWarning[], ignored: string[], projectName: string): ImportResult {
+function failure(
+  message: string,
+  warnings: ImportWarning[],
+  ignored: string[],
+  projectName: string,
+): ImportResult {
   return {
     ok: false,
     errors: [{ code: 'FILE_CORRUPT', message }],
@@ -217,7 +226,12 @@ export async function importExcelWorkbook(
   try {
     sheets = await loadWorkbook(buffer);
   } catch {
-    return failure('Excel 文件无法解析，请确认是 .xlsx 文件且未损坏', warnings, ignored, defaultName);
+    return failure(
+      'Excel 文件无法解析，请确认是 .xlsx 文件且未损坏',
+      warnings,
+      ignored,
+      defaultName,
+    );
   }
   const sheet = sheets.find((ws) => ws.name === '任务清单') ?? sheets[0];
   if (!sheet) {
@@ -225,7 +239,12 @@ export async function importExcelWorkbook(
   }
   const mapping = options.mapping ?? detectTemplateMapping(readHeaders(sheet));
   if (!mapping || mapping.name === null) {
-    return failure('未识别到「任务名称」列，请在预览步骤手动完成列映射', warnings, ignored, defaultName);
+    return failure(
+      '未识别到「任务名称」列，请在预览步骤手动完成列映射',
+      warnings,
+      ignored,
+      defaultName,
+    );
   }
   return parseSheet(sheet, mapping, defaultName, warnings, ignored);
 }

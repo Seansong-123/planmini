@@ -119,7 +119,11 @@ function mapConstraintType(
 }
 
 /** MSPDI PredecessorLink Type 0..3：0=FF 1=FS 2=SF 3=SS */
-function mapDependencyType(code: number, source: string, warnings: ImportWarning[]): DependencyType {
+function mapDependencyType(
+  code: number,
+  source: string,
+  warnings: ImportWarning[],
+): DependencyType {
   const mapping: Record<number, DependencyType> = { 0: 'FF', 1: 'FS', 2: 'SF', 3: 'SS' };
   const type = mapping[code];
   if (!type) {
@@ -157,7 +161,10 @@ function mapLag(
 export function parseMppXml(xmlText: string, options: MppXmlParseOptions = {}): ImportResult {
   const warnings: ImportWarning[] = [];
   const errors: ImportWarning[] = [];
-  const ignored: string[] = ['资源、成本、基线、自定义字段（不在 MVP 范围）', 'WBS 编码（由 PlanMini 自动重新编号）'];
+  const ignored: string[] = [
+    '资源、成本、基线、自定义字段（不在 MVP 范围）',
+    'WBS 编码（由 PlanMini 自动重新编号）',
+  ];
   const hoursPerDay = options.hoursPerDay ?? 8;
 
   const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
@@ -177,7 +184,12 @@ export function parseMppXml(xmlText: string, options: MppXmlParseOptions = {}): 
   if (root.localName !== 'Project') {
     return {
       ok: false,
-      errors: [{ code: 'FILE_CORRUPT', message: `这不是 MS Project XML 文件（根节点为 ${root.localName}）` }],
+      errors: [
+        {
+          code: 'FILE_CORRUPT',
+          message: `这不是 MS Project XML 文件（根节点为 ${root.localName}）`,
+        },
+      ],
       projectName: '未命名项目',
       tasks: [],
       dependencies: [],
@@ -192,7 +204,13 @@ export function parseMppXml(xmlText: string, options: MppXmlParseOptions = {}): 
   const tasks: ImportTask[] = [];
   const dependencies: ImportDependency[] = [];
   const tasksNode = firstChild(root, 'Tasks');
-  parseTasks(tasksNode ? childrenByName(tasksNode, 'Task') : [], hoursPerDay, tasks, dependencies, warnings);
+  parseTasks(
+    tasksNode ? childrenByName(tasksNode, 'Task') : [],
+    hoursPerDay,
+    tasks,
+    dependencies,
+    warnings,
+  );
 
   return {
     ok: errors.length === 0,
@@ -275,7 +293,18 @@ function parseTasks(
     const uid = textOf(node, 'UID') || `auto_${++autoUid}`;
     const name = textOf(node, 'Name');
     const source = `WBS ${textOf(node, 'WBS') || uid}`;
-    parseOneTask(node, uid, name, outlineLevel, stack, hoursPerDay, source, tasks, dependencies, warnings);
+    parseOneTask(
+      node,
+      uid,
+      name,
+      outlineLevel,
+      stack,
+      hoursPerDay,
+      source,
+      tasks,
+      dependencies,
+      warnings,
+    );
   }
 }
 
@@ -306,7 +335,11 @@ function parseOneTask(
   }
   const taskName = name || '未命名任务';
   if (!name) {
-    pushWarning(warnings, { code: 'NAME_EMPTY', message: '任务名称为空，已补「未命名任务」', source });
+    pushWarning(warnings, {
+      code: 'NAME_EMPTY',
+      message: '任务名称为空，已补「未命名任务」',
+      source,
+    });
   }
   const isSummary = textOf(node, 'Summary') === '1';
   let progress = Math.round(Number(textOf(node, 'PercentComplete') || '0'));

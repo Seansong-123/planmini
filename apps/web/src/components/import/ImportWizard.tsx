@@ -171,7 +171,8 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
       {step === 'file' ? (
         <div className="mt-4 space-y-3">
           <p className="text-sm text-slate-600">
-            支持 MS Project XML（.xml，推荐）与 Excel（.xlsx）。原生 .mpp 不支持，请先另存为 XML/Excel。
+            支持 MS Project XML（.xml，推荐）与 Excel（.xlsx）。原生 .mpp 不支持，请先另存为
+            XML/Excel。
           </p>
           <input
             type="file"
@@ -186,7 +187,10 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
           />
           {parsing ? <p className="text-sm text-slate-500">解析中…</p> : null}
           {fileError ? (
-            <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-600" data-testid="import-file-error">
+            <p
+              className="rounded bg-red-50 px-3 py-2 text-sm text-red-600"
+              data-testid="import-file-error"
+            >
               {fileError}
             </p>
           ) : null}
@@ -212,7 +216,10 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
       {step === 'confirm' && built ? (
         <div className="mt-4 space-y-4">
           <div>
-            <label htmlFor="import-project-name" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="import-project-name"
+              className="block text-sm font-medium text-slate-700"
+            >
               新项目名称
             </label>
             <input
@@ -226,9 +233,8 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
           </div>
           <p className="text-sm text-slate-600" data-testid="import-summary">
             将创建新项目：{built.project.tasks.length} 个任务、
-            {built.project.dependencies.length} 条依赖；
-            排期模式：{mode === 'recalc' ? '按依赖重新排期' : '保留导入日期'}。
-            导入不会覆盖现有项目。
+            {built.project.dependencies.length} 条依赖； 排期模式：
+            {mode === 'recalc' ? '按依赖重新排期' : '保留导入日期'}。 导入不会覆盖现有项目。
           </p>
           <div className="flex justify-end gap-3">
             <button

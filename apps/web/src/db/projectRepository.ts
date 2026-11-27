@@ -75,7 +75,12 @@ export function createProjectRepository(database: PlanMiniDatabase = db): Projec
 
     async importProject(project) {
       const timestamp = nowIso();
-      const imported: Project = { ...project, id: newId(), createdAt: timestamp, updatedAt: timestamp };
+      const imported: Project = {
+        ...project,
+        id: newId(),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
       await database.projects.put(imported);
       return imported;
     },

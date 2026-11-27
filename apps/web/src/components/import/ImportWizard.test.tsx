@@ -20,14 +20,52 @@ const FIXTURE_XML = readFileSync(
  * jsdom 的 File 构造不能正确处理视图，统一拷贝为独立 ArrayBuffer。
  */
 
-
 async function buildTemplateExcel(): Promise<Uint8Array> {
   const ExcelJS: typeof ExcelJSModule = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('任务清单');
-  sheet.addRow(['WBS编码', '层级', '任务名称', '任务类型', '工期(工作日)', '开始日期', '完成日期', '前置任务', '负责人', '进度(%)', '关键路径', '备注']);
-  sheet.addRow(['1', 1, 'Excel 导入源', '任务', 2, new Date(2026, 0, 5, 12), new Date(2026, 0, 6, 12), '', '张三', 10, '否', '']);
-  sheet.addRow(['2', 1, '后续任务', '任务', 1, new Date(2026, 0, 7, 12), new Date(2026, 0, 7, 12), '1FS', '', 0, '否', '']);
+  sheet.addRow([
+    'WBS编码',
+    '层级',
+    '任务名称',
+    '任务类型',
+    '工期(工作日)',
+    '开始日期',
+    '完成日期',
+    '前置任务',
+    '负责人',
+    '进度(%)',
+    '关键路径',
+    '备注',
+  ]);
+  sheet.addRow([
+    '1',
+    1,
+    'Excel 导入源',
+    '任务',
+    2,
+    new Date(2026, 0, 5, 12),
+    new Date(2026, 0, 6, 12),
+    '',
+    '张三',
+    10,
+    '否',
+    '',
+  ]);
+  sheet.addRow([
+    '2',
+    1,
+    '后续任务',
+    '任务',
+    1,
+    new Date(2026, 0, 7, 12),
+    new Date(2026, 0, 7, 12),
+    '1FS',
+    '',
+    0,
+    '否',
+    '',
+  ]);
   // ExcelJS 在 Node 下返回 Buffer（跨 realm，不能依赖 instanceof）；
   // 用 from() 拷贝为本环境 Uint8Array 视图，File 构造按 ArrayBufferView 处理。
   const copy = Uint8Array.from((await workbook.xlsx.writeBuffer()) as unknown as ArrayLike<number>);
@@ -145,13 +183,22 @@ describe('ImportWizard 第 2/3 步：Excel 全流程', () => {
   it('模板 Excel → 预览 → 创建', async () => {
     const buffer = await buildTemplateExcel();
     renderWizard();
-    await chooseFile(makeFile(buffer, 'template.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+    await chooseFile(
+      makeFile(
+        buffer,
+        'template.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ),
+    );
     try {
       const counts = await screen.findByTestId('import-counts', {}, { timeout: 15000 });
       expect(counts.textContent).toContain('任务 2');
       expect(counts.textContent).toContain('依赖 1');
     } catch (e) {
-      console.error('DBG failed; error banner =', screen.queryByTestId('import-file-error')?.textContent ?? 'none');
+      console.error(
+        'DBG failed; error banner =',
+        screen.queryByTestId('import-file-error')?.textContent ?? 'none',
+      );
       throw e;
     }
     fireEvent.click(screen.getByTestId('import-next'));

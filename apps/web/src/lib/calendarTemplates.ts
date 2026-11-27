@@ -14,9 +14,21 @@ export interface CalendarTemplate {
 }
 
 export const CALENDAR_TEMPLATES: CalendarTemplate[] = [
-  { id: '5x8', label: '5×8（周一至周五）', calendar: { workdays: [1, 2, 3, 4, 5], holidays: [], hoursPerDay: 8 } },
-  { id: '6x8', label: '6×8（周一至周六）', calendar: { workdays: [1, 2, 3, 4, 5, 6], holidays: [], hoursPerDay: 8 } },
-  { id: '7x8', label: '7×8（周一至周日）', calendar: { workdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], hoursPerDay: 8 } },
+  {
+    id: '5x8',
+    label: '5×8（周一至周五）',
+    calendar: { workdays: [1, 2, 3, 4, 5], holidays: [], hoursPerDay: 8 },
+  },
+  {
+    id: '6x8',
+    label: '6×8（周一至周六）',
+    calendar: { workdays: [1, 2, 3, 4, 5, 6], holidays: [], hoursPerDay: 8 },
+  },
+  {
+    id: '7x8',
+    label: '7×8（周一至周日）',
+    calendar: { workdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], hoursPerDay: 8 },
+  },
 ];
 
 export function getTemplate(id: CalendarTemplateId): CalendarTemplate {

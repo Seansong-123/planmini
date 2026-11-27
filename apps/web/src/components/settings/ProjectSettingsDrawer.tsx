@@ -104,7 +104,10 @@ export function ProjectSettingsDrawer({ open, onClose }: ProjectSettingsDrawerPr
           </div>
 
           <div>
-            <label htmlFor="settings-start-date" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="settings-start-date"
+              className="block text-sm font-medium text-slate-700"
+            >
               开始日期
             </label>
             <input
@@ -176,7 +179,10 @@ export function ProjectSettingsDrawer({ open, onClose }: ProjectSettingsDrawerPr
                 <li className="text-sm text-slate-500">暂无节假日</li>
               ) : (
                 project.calendar.holidays.map((date) => (
-                  <li key={date} className="flex items-center justify-between text-sm text-slate-700">
+                  <li
+                    key={date}
+                    className="flex items-center justify-between text-sm text-slate-700"
+                  >
                     <span>{date}</span>
                     <button
                       type="button"
