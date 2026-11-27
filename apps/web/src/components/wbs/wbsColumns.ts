@@ -56,5 +56,9 @@ export const WBS_COLUMNS: WbsColumnMeta[] = [
 export const WBS_TABLE_MIN_WIDTH = WBS_COLUMNS.reduce((sum, col) => sum + col.width, 0);
 
 export const WBS_ROW_HEIGHT = 32;
-/** 吸顶表头高度 */
-export const WBS_HEADER_HEIGHT = 40;
+/**
+ * 吸顶表头高度（56px）。
+ * 主文档 2.4.1 规定甘特图两级表头 56px；左右面板行要一一对齐，
+ * WBS 表头必须与甘特表头等高（D-43）。
+ */
+export const WBS_HEADER_HEIGHT = 56;
