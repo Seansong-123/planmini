@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "id": "p_standard_example",
+  "name": "标准算例（主文档 4.8）",
+  "startDate": "2026-01-05",
+  "calendar": {
+    "workdays": [1, 2, 3, 4, 5],
+    "holidays": [],
+    "hoursPerDay": 8
+  },
+  "tasks": [
+    {
+      "id": "t1",
+      "parentId": null,
+      "order": 0,
+      "name": "需求分析",
+      "type": "task",
+      "duration": 5,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "t2",
+      "parentId": null,
+      "order": 1,
+      "name": "方案设计",
+      "type": "task",
+      "duration": 3,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "t3",
+      "parentId": null,
+      "order": 2,
+      "name": "开发",
+      "type": "task",
+      "duration": 10,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "t4",
+      "parentId": null,
+      "order": 3,
+      "name": "测试",
+      "type": "task",
+      "duration": 5,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "t5",
+      "parentId": null,
+      "order": 4,
+      "name": "上线里程碑",
+      "type": "milestone",
+      "duration": 0,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "t6",
+      "parentId": null,
+      "order": 5,
+      "name": "培训材料",
+      "type": "task",
+      "duration": 4,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    }
+  ],
+  "dependencies": [
+    { "id": "d1", "predecessorId": "t1", "successorId": "t2", "type": "FS", "lag": 0 },
+    { "id": "d2", "predecessorId": "t2", "successorId": "t3", "type": "FS", "lag": 0 },
+    { "id": "d3", "predecessorId": "t3", "successorId": "t4", "type": "FS", "lag": 2 },
+    { "id": "d4", "predecessorId": "t4", "successorId": "t5", "type": "FS", "lag": 0 },
+    { "id": "d5", "predecessorId": "t3", "successorId": "t6", "type": "SS", "lag": 5 }
+  ],
+  "createdAt": "2026-11-27T00:00:00.000Z",
+  "updatedAt": "2026-11-27T00:00:00.000Z"
+}

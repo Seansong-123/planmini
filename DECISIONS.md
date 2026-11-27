@@ -8,3 +8,9 @@
 | 2026-11-27 | D-24 | core 双时区验证通过包级 `test` 脚本以 TZ 环境变量连跑两遍（`TZ=Asia/Shanghai` + `TZ=America/Los_Angeles`，POSIX env 前缀） | 满足 14.3 双时区验收；执行环境为 macOS，sh 支持 env 前缀 |
 | 2026-11-27 | D-25 | 共享开发工具链（TS/Vite/Vitest/ESLint/Prettier/测试库）统一放根 package.json devDependencies | pnpm 脚本 PATH 含根 node_modules/.bin，按包重复声明只会制造版本漂移风险 |
 | 2026-11-27 | D-26 | Prettier 检查排除 docs/、*.md、*.txt；lint 脚本 = `eslint . && prettier --check .` | 交接文档为唯一需求基线，不做格式化改写；报告类文本非代码 |
+| 2026-11-27 | D-27 | validateProject 不检查项目开始日期；非工作日顺延（PROJECT_START_ROLLED）与日期格式错误由 schedule() 产出 | 12.2 M1-1 的校验清单不含开始日期；顺延是排期行为（主文档 3.4 startDate 注释），归属调度 |
+| 2026-11-27 | D-28 | schedule() 在校验失败/环失败时返回空 tasks+byId 的失败结果（ok=false + errors 映射） | 5.1 规定 UI 保留上一次有效 schedule 展示，失败结果只需携带错误信息 |
+| 2026-11-27 | D-29 | schedule.ts 拆分为 scheduleUtils/scheduleForward/scheduleBackward/scheduleRollup 四个内部模块 | 单文件 ≤400 行是硬约束；主编排+装配在 schedule.ts（249 行），各 pass 模块 ≤160 行 |
+| 2026-11-27 | D-30 | MSO 冲突警告：任务存在依赖且最终开始 ≠ MSO 日期（依赖推着走）或 ≠ 依赖推导开始（约束压着依赖）任一成立即发 CONSTRAINT_CONFLICT | 同时覆盖主文档 4.7（依赖要求更晚取更晚+警告）与 4.9 CON-02（MSO 晚于依赖按 MSO 开始+警告）两个方向 |
+| 2026-11-27 | D-31 | 覆盖率统计排除 src/index.ts（纯再导出）与 src/types.ts（纯类型，无运行时代码）；阈值按主文档 4.9 只设 statements ≥90 / branches ≥85 | 避免无逻辑文件的 0% 拉低均值；两文件行为由 index.test.ts 公共 API 测试兜底 |
+| 2026-11-27 | D-32 | 性能测试在测试内先预热跑一次再计时，阈值 200ms；实测非插桩 ~40ms、coverage 插桩下 ~186ms | v8 插桩会放大约 5 倍耗时；预热排除 JIT 干扰，两档实测均低于主文档 4.10 阈值 |
