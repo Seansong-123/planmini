@@ -7,9 +7,14 @@
  *    IndexedDB，并校验列表与编辑页可渲染。
  * 打开演示：pnpm demo:sample（同一 Profile + 同一端口，样例已在列表）。
  * 全程仅访问本机 vite 服务，不出网。
+ *
+ * 输出确定性（M7 遗留修复，见 DECISIONS D-62）：exportedAt 固定为样例首次导出
+ * 时间戳、JSON 经 prettier 格式化后落盘——重复运行产出字节级一致，不再出现
+ * 「跑一次种子 git diff 一片 / prettier --check 挂 / verify 退出码 1」。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { format, resolveConfig } from 'prettier';
 import { chromium } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { DEMO_BASE_URL, SEED_PROFILE_DIR, startAppServer } from './lib/localServer.ts';
@@ -23,18 +28,25 @@ const IMPORT_FILE_PATH = join(
   'sample-project.planmini.json',
 );
 
+/** 样例导入文件的固定 exportedAt：样例首次导出时间（D-62，保证输出确定性） */
+const FIXED_EXPORTED_AT = '2026-11-27T21:06:12.025Z';
+
 /** fixtures/sample-project.json → PlanMini 导入文件（应用 parseProjectFile 认 {format:'planmini'} 包裹） */
-function buildImportFile(sample: SeedProjectRecord): string {
-  return `${JSON.stringify(
+async function buildImportFile(sample: SeedProjectRecord): Promise<string> {
+  const raw = JSON.stringify(
     {
       format: 'planmini',
       formatVersion: 1,
-      exportedAt: new Date().toISOString(),
+      exportedAt: FIXED_EXPORTED_AT,
       project: sample,
     },
     null,
     2,
-  )}\n`;
+  );
+  // 按 .prettierrc.json 实际配置格式化（objectWrap=preserve 下以展开形式喂入，输出与仓库 lint 口径一致）；
+  // JSON.stringify 单行输入会被保留成行内对象，与已提交文件不一致
+  const config = await resolveConfig(join(import.meta.dirname, '..', '.prettierrc.json'));
+  return format(raw, { parser: 'json', ...config });
 }
 
 function loadSample(): SeedProjectRecord {
@@ -87,8 +99,8 @@ async function seedPersistentProfile(sample: SeedProjectRecord): Promise<void> {
 }
 
 async function verifyImportFileExists(): Promise<void> {
-  writeFileSync(IMPORT_FILE_PATH, buildImportFile(loadSample()), 'utf8');
-  console.info(`已生成导入文件：fixtures/sample-project.planmini.json`);
+  writeFileSync(IMPORT_FILE_PATH, await buildImportFile(loadSample()), 'utf8');
+  console.info(`已生成导入文件：fixtures/sample-project.planmini.json（内容确定性，D-62）`);
 }
 
 async function main(): Promise<void> {
