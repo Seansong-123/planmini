@@ -17,8 +17,8 @@ afterEach(async () => {
   await projectRepository.database.projects.clear();
 });
 
-function renderEditor(id: string): void {
-  render(
+function renderEditor(id: string): { unmount(): void } {
+  return render(
     <MemoryRouter initialEntries={[`/project/${id}`]}>
       <Routes>
         <Route path="/project/:id" element={<ProjectEditorPage />} />
@@ -94,6 +94,51 @@ describe('ProjectEditorPage', () => {
       { timeout: 2000 },
     );
     expect(screen.getByTestId('topbar-save-status').textContent).toBe('已保存');
+  });
+
+  it('重挂载后旧卸载清理不得清空新一次加载（M7 E2E 发现的 dev 白屏回归）', async () => {
+    const created = await projectRepository.create({
+      name: '重挂载项目',
+      startDate: '2026-01-05',
+      calendar: { workdays: [1, 2, 3, 4, 5], holidays: [], hoursPerDay: 8 },
+    });
+    const id = created.id;
+    resetProjectStoreForTests();
+    const { unmount } = renderEditor(id);
+    await screen.findByTestId('empty-guide'); // 第一次挂载加载完成，store 持有项目
+    const gate: { release: () => void } = { release: () => undefined };
+    const writeGate = new Promise<void>((resolve) => {
+      gate.release = resolve;
+    });
+    const updateSpy = vi.spyOn(projectRepository, 'update').mockImplementation(async () => {
+      await writeGate;
+    });
+    unmount(); // 卸载清理：saveNow 卡在被闸住的写盘上
+    renderEditor(id); // 重挂载（StrictMode dev 等价场景）：重新加载同一项目
+    await screen.findByTestId('empty-guide'); // 新加载完成
+    gate.release(); // 放行旧清理的写盘，让 closeProject 守卫在新加载之后落地
+    await waitFor(() => {
+      // 修复前：旧守卫看到「store 仍持有本项目」而 closeProject，页面永远停在加载中
+      expect(useProjectStore.getState().loadStatus).toBe('ready');
+      expect(useProjectStore.getState().project?.id).toBe(id);
+    });
+    expect(screen.getByTestId('topbar-project-name').textContent).toBe('重挂载项目');
+    updateSpy.mockRestore();
+  });
+
+  it('真实卸载仍清空 store（closeProject 语义保持）', async () => {
+    const created = await projectRepository.create({
+      name: '卸载清理项目',
+      startDate: '2026-01-05',
+      calendar: { workdays: [1, 2, 3, 4, 5], holidays: [], hoursPerDay: 8 },
+    });
+    const id = created.id;
+    resetProjectStoreForTests();
+    const { unmount } = renderEditor(id);
+    await screen.findByTestId('empty-guide');
+    unmount();
+    await waitFor(() => expect(useProjectStore.getState().project).toBeNull());
+    expect(useProjectStore.getState().loadStatus).toBe('idle');
   });
 });
 

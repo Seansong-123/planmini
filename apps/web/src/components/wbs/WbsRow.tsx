@@ -210,7 +210,9 @@ export function WbsRow({
       <div
         key={field}
         data-testid={`wbs-cell-${field}-${task.wbs}`}
-        className={`overflow-hidden px-2 ${editable ? 'cursor-cell' : ''}`}
+        // h-full：空值单元格（如前置任务为空）内容高度为 0，会让双击热区消失
+        // （真实浏览器下不可见/不可点，M7 E2E 发现）；撑满 32px 行高保证可点击
+        className={`flex h-full items-center overflow-hidden px-2 ${editable ? 'cursor-cell' : ''}`}
         style={{ width, flex: '0 0 auto' }}
         title={display}
         onDoubleClick={

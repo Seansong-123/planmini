@@ -18,6 +18,12 @@ import { TaskDetailDrawer } from '../components/task/TaskDetailDrawer';
 import { WbsEditor } from '../components/wbs/WbsEditor';
 import { GanttChart } from '../components/gantt/GanttChart';
 
+/**
+ * 编辑页发起加载的代数（模块级，跨 StrictMode 重挂载共享）：
+ * 旧卸载清理只有在「此后没有新加载启动」时才允许 closeProject。
+ */
+let editorLoadEpoch = 0;
+
 export function ProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
   const loadStatus = useProjectStore((state) => state.loadStatus);
@@ -30,15 +36,20 @@ export function ProjectEditorPage() {
 
   useEffect(() => {
     if (!id) return;
+    const epoch = ++editorLoadEpoch;
     void useProjectStore.getState().loadProject(id);
     return () => {
-      // 卸载前把未落盘的修改强制保存；仅当 store 仍持有本项目时才清空，
-      // 避免快速切换页面时误清下一个已加载的项目
+      // 卸载前把未落盘的修改强制保存；仅当「store 仍持有本项目」且「此后没有
+      // 新的加载启动」时才清空。只有 id 判断不够：StrictMode 重挂载/快速切换时，
+      // 旧清理的 saveNow 写盘完成后 store 恰好又被同一 id 加载，直接 closeProject
+      // 会把新加载清掉（页面永远停留在「加载中…」，dev 模式必现，M7 E2E 发现）
       void useProjectStore
         .getState()
         .saveNow()
         .then(() => {
-          if (useProjectStore.getState().project?.id === id) closeProject();
+          if (editorLoadEpoch === epoch && useProjectStore.getState().project?.id === id) {
+            closeProject();
+          }
         });
     };
   }, [id]);

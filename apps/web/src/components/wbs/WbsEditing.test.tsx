@@ -70,6 +70,15 @@ describe('行内编辑进入与提交（M3-2）', () => {
     act(() => useProjectStore.getState().redo());
     expect(useProjectStore.getState().project?.tasks[0]?.name).toBe('改名');
   });
+
+  it('空值单元格撑满行高（前置任务为空时双击热区不塌陷，M7 E2E 回归）', async () => {
+    await setup({ tasks: [{ id: 'a', name: '无前置任务', duration: 1 }] });
+    const cell = within(row('1')).getByTestId('wbs-cell-predecessors-1');
+    // 值为空时内容高度为 0；单元格必须 h-full 撑满 32px 行，否则真实浏览器
+    // 下不可见不可点（jsdom 无布局，用类名回归钉住该约束）
+    expect(cell.className).toContain('h-full');
+    expect(cell.className).toContain('items-center');
+  });
 });
 
 describe('字段校验（M3-2）', () => {
