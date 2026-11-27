@@ -32,3 +32,8 @@
 | 2026-11-28 | D-48 | 拖动任务条写 SNET 前按日历日移动并顺延到下一工作日（nextWorkingDay）；拖右端按 6.5 公式 newFinish=originalFinish+delta（日历日）、duration=countWorkingDaysInclusive(start,newFinish)，完成日拖进周末不膨胀工期；虚写 <1 工期直接取消不产生历史 | 主文档 6.5 与 14.7 验收「拖右端 +2 → 工期 +2」仅在落点为工作日时同时成立，以 6.5 公式为准 |
 | 2026-11-28 | D-49 | 建依赖悬停目标判定按 gantt-rows 容器坐标换算行号（y ÷ 32），不依赖 elementFromPoint；删除依赖直接删除（可撤销），二次确认留 M7 打磨 | jsdom 无布局无 elementFromPoint，坐标换算可纯函数测试；任务指令明确「先直接删但可撤销」 |
 | 2026-11-28 | D-50 | 约束编辑采用「类型先选、日期后补」草稿流：选 SNET/MSO/FNET 无日期时存本地草稿并提示，补日期一次性提交；摘要任务约束只读 | select 直接提交会因缺日期被静默吞掉，用户无从得知；草稿流保证每次写库都有完整约束 |
+| 2026-11-28 | D-51 | Excel 日期单元格写入仍用本地中午 Date，但读回断言一律用 UTC 方法格式化 | 实测 exceljs@4.4 序列号按 UTC epoch 换算（utils.js：25569 + getTime()/86400000）；读回值用本地格式化在 UTC 负时区会差一天，UTC 格式化与本机时区无关 |
+| 2026-11-28 | D-52 | exporter 声明依赖 @planmini/core + exceljs@^4.4（复用 M2 白名单版本），web 引 @planmini/exporter；ExcelJS 动态 import 在 exporter 内部，web 只静态引薄编排层并动态 import exporter | 主文档 7.1 按需加载；Vite 构建实测 exceljs 单独 938KB chunk、无 Node polyfill 报错，未配别名也未引入 fs/stream |
+| 2026-11-28 | D-53 | verify:excel 以 vitest 为运行器：`vitest run --config scripts/vitest.config.ts`，verify-excel.ts 导出 runVerifyExcel() 输出 JSON 报告，退出码语义由测试断言保证 | Node 原生执行 TS 无法解析包内无扩展名相对导入（ERR_MODULE_NOT_FOUND），不改 core 导入风格、不引入 tsx 新依赖 |
+| 2026-11-28 | D-54 | 标准算例无摘要任务，摘要行样式断言用脚本内构造的「t1/t2 归入摘要」变体覆盖；负滞后前置文本输出 `1FS-2` 形式 | fixture 保持 6 任务不动（20 任务样例属 M7-1）；滞后符号与 web predecessorText 解析语法一致可回读 |
+| 2026-11-28 | D-55 | schedule.ok=false 时 exportProjectToExcel 直接抛错；导出失败在菜单下展示「导出失败」提示；Ctrl+E 在输入框聚焦时不触发 | 导出依赖有效排期；store 已保留上次有效 schedule 正常路径不触发；快捷键豁免与 useKeyboardShortcuts 全局纪律一致 |
