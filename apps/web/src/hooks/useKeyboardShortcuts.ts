@@ -1,13 +1,13 @@
 /**
  * 键盘快捷键（主文档 2.6 / 12.4 M3-4）。
- * Enter 新增同级；Tab/Shift+Tab 降级/升级；Ctrl+Enter 新增子任务；F2 重命名；
- * Delete 删除（有子任务时由编辑页弹确认）；Ctrl+Z / Ctrl+Shift+Z 撤销重做；
- * Ctrl+S 立即保存；空格折叠/展开摘要；↑↓ 移动选中行；Ctrl+C/V 复制粘贴子树。
+ * Enter 新增同级；Tab/Shift+Tab 降级/升级（多选态作用于整组，D-79）；Ctrl+Enter 新增子任务；
+ * F2 重命名；Delete 删除（有子任务时由编辑页弹确认）；Ctrl+Z / Ctrl+Shift+Z 撤销重做；
+ * Ctrl+S 立即保存；空格折叠/展开摘要；↑↓ 移动选中行（并清多选，D-79）；Ctrl+C/V 复制粘贴子树。
  * 输入框聚焦时不触发任何编辑类快捷键；确认弹窗打开时全部跳过。
  * 注：Enter 的双语义冲突按 D-39 以「新增同级任务」执行（行内编辑入口为双击/F2）。
  */
 import { useEffect } from 'react';
-import { computeVisibleRows } from '../lib/wbsRows';
+import { computeVisibleRows, filterVisibleIds } from '../lib/wbsRows';
 import { useProjectStore } from '../store/projectStore';
 import { useUiStore } from '../store/uiStore';
 import type { WbsStructureApi } from './useWbsStructure';
@@ -36,7 +36,11 @@ function moveSelection(key: string): void {
   const nextIndex =
     key === 'ArrowDown' ? Math.min(index + 1, rows.length - 1) : Math.max(index - 1, 0);
   const next = rows[nextIndex < 0 ? 0 : nextIndex];
-  if (next) store.selectTask(next.id);
+  if (next) {
+    store.selectTask(next.id);
+    // 多选态下 ↑↓ 移动主选并清多选（需求变更 12 / D-79）
+    useUiStore.getState().setSelectedTaskIds([]);
+  }
 }
 
 export function useKeyboardShortcuts(
@@ -86,12 +90,22 @@ export function useKeyboardShortcuts(
           event.preventDefault();
           structure.addTaskAfter(selectedId);
           break;
-        case 'Tab':
+        case 'Tab': {
           event.preventDefault();
+          // 多选态（可见多选 ≥2 行）：Tab/Shift+Tab 作用于整组，一条历史（D-79）
+          const multiIds = store.schedule
+            ? filterVisibleIds(store.schedule.tasks, ui.selectedTaskIds)
+            : [];
+          if (multiIds.length >= 2) {
+            if (event.shiftKey) structure.outdentBatch(multiIds);
+            else structure.indentBatch(multiIds);
+            break;
+          }
           if (!selectedId) break;
           if (event.shiftKey) structure.outdent(selectedId);
           else structure.indent(selectedId);
           break;
+        }
         case 'F2':
           event.preventDefault();
           if (selectedId) ui.beginEdit({ taskId: selectedId, field: 'name' });

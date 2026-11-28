@@ -161,6 +161,138 @@ describe('useWbsStructure 升级/降级', () => {
   });
 });
 
+describe('useWbsStructure 批量升降级（需求变更 12 / D-79）', () => {
+  it('indentBatch：3 行选 [2,3] 连续降级 → 1/1.1/1.2，一次操作一条历史', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+        { id: 'c', name: '任务三', order: 2 },
+      ],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.indentBatch(['b', 'c']))).toBe(true);
+    const schedule = useProjectStore.getState().schedule;
+    expect(schedule?.byId['a']?.wbs).toBe('1');
+    expect(schedule?.byId['b']?.wbs).toBe('1.1');
+    expect(schedule?.byId['c']?.wbs).toBe('1.2');
+    // 一次操作一条历史，label「批量降级」
+    expect(useProjectStore.getState().history.undo).toHaveLength(1);
+    expect(useProjectStore.getState().history.undo[0]?.label).toBe('批量降级');
+    // 撤销一步恢复原结构
+    act(() => useProjectStore.getState().undo());
+    expect(useProjectStore.getState().schedule?.byId['c']?.wbs).toBe('3');
+    // 重做再现
+    act(() => useProjectStore.getState().redo());
+    expect(useProjectStore.getState().schedule?.byId['c']?.wbs).toBe('1.2');
+  });
+
+  it('outdentBatch：同父两行提升保持相对顺序，label「批量升级」可一步撤销', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'a1', name: '子一', parentId: 'a' },
+        { id: 'a2', name: '子二', parentId: 'a', order: 1 },
+      ],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.outdentBatch(['a1', 'a2']))).toBe(true);
+    const schedule = useProjectStore.getState().schedule;
+    expect(schedule?.byId['a1']?.wbs).toBe('2');
+    expect(schedule?.byId['a2']?.wbs).toBe('3');
+    expect(useProjectStore.getState().history.undo[0]?.label).toBe('批量升级');
+    act(() => useProjectStore.getState().undo());
+    expect(useProjectStore.getState().schedule?.byId['a2']?.wbs).toBe('1.2');
+  });
+
+  it('含摘要子树的批量升级：摘要及后代整体提升', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 's', name: '摘要', parentId: 'a' },
+        { id: 's1', name: '子任务', parentId: 's' },
+        { id: 'a2', name: '尾任务', parentId: 'a', order: 1 },
+      ],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.outdentBatch(['s', 'a2']))).toBe(true);
+    const schedule = useProjectStore.getState().schedule;
+    expect(schedule?.byId['s']?.wbs).toBe('2');
+    expect(schedule?.byId['s1']?.wbs).toBe('2.1');
+    expect(schedule?.byId['a2']?.wbs).toBe('3');
+  });
+
+  it('批量降级超 10 层：整批拒绝并提示，不写入', async () => {
+    // 链 c1..c8（c8 第 8 层）；pad/x/y 为 c8 子行（第 9 层）；x1 第 10 层；
+    // 块 [x, y] 整体降一级后 x1 到第 11 层 → 整批拒绝
+    const tasks: Array<{ id: string; name?: string; parentId?: string; order?: number }> = [
+      { id: 'c1' },
+      { id: 'pad', parentId: 'c8' },
+      { id: 'x', parentId: 'c8', order: 1 },
+      { id: 'x1', parentId: 'x' },
+      { id: 'y', parentId: 'c8', order: 2 },
+    ];
+    for (let i = 2; i <= 8; i++) tasks.splice(i - 1, 0, { id: `c${i}`, parentId: `c${i - 1}` });
+    await load({ tasks: tasks.map((s) => ({ name: s.id, ...s })) });
+    const { result } = renderHook(() => useWbsStructure());
+    const wbsBeforeX1 = useProjectStore.getState().schedule?.byId['x1']?.wbs;
+    const wbsBeforeX = useProjectStore.getState().schedule?.byId['x']?.wbs;
+    // x1 应在第 10 层（编码含 10 段）
+    expect(wbsBeforeX1?.split('.')).toHaveLength(10);
+    expect(actCall(() => result.current.indentBatch(['x', 'y']))).toBe(false);
+    expect(useUiStore.getState().notice).toBe('批量降级后超过最大层级 10');
+    expect(useProjectStore.getState().schedule?.byId['x1']?.wbs).toBe(wbsBeforeX1);
+    expect(useProjectStore.getState().schedule?.byId['x']?.wbs).toBe(wbsBeforeX);
+    expect(useProjectStore.getState().history.undo).toHaveLength(0);
+  });
+
+  it('批量降级块首为根级首行：整批拒绝并提示，不写入', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+      ],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.indentBatch(['a', 'b']))).toBe(false);
+    expect(useUiStore.getState().notice).toBe('批量降级被拒绝：首个选中行前没有同级任务');
+    expect(useProjectStore.getState().schedule?.byId['b']?.wbs).toBe('2');
+  });
+
+  it('批量升级含根级任务：整批拒绝并提示，不写入', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'a1', name: '子任务', parentId: 'a' },
+        { id: 'b', name: '任务二', order: 1 },
+      ],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.outdentBatch(['a1', 'b']))).toBe(false);
+    expect(useUiStore.getState().notice).toBe('批量升级被拒绝：选中包含顶级任务');
+    expect(useProjectStore.getState().schedule?.byId['a1']?.wbs).toBe('1.1');
+    expect(useProjectStore.getState().history.undo).toHaveLength(0);
+  });
+
+  it('批量操作后选中集与主选跟随原任务 id 不变', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+        { id: 'c', name: '任务三', order: 2 },
+      ],
+    });
+    useProjectStore.getState().selectTask('b');
+    useUiStore.getState().setSelectedTaskIds(['b', 'c']);
+    const { result } = renderHook(() => useWbsStructure());
+    actCall(() => result.current.indentBatch(['b', 'c']));
+    // 任务 id 稳定：主选与多选集原样保留，WBS 编码已刷新
+    expect(useProjectStore.getState().selectedTaskId).toBe('b');
+    expect(useUiStore.getState().selectedTaskIds).toEqual(['b', 'c']);
+    expect(useProjectStore.getState().schedule?.byId['b']?.wbs).toBe('1.1');
+  });
+});
+
 describe('useWbsStructure 拖拽移动', () => {
   it('moveByDrag 落到目标内部成为子任务', async () => {
     await load({

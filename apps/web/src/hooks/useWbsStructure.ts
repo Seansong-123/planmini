@@ -9,10 +9,12 @@ import { getDescendantIds } from '@planmini/core';
 import {
   copySubtree,
   indentTask,
+  indentTasks,
   insertChild,
   insertSiblingAfter,
   moveSubtree,
   outdentTask,
+  outdentTasks,
   pasteSubtree,
   removeDependenciesFor,
   removeSubtree,
@@ -34,6 +36,13 @@ export interface WbsStructureApi {
   deleteTask(taskId: string): void;
   indent(taskId: string): boolean;
   outdent(taskId: string): boolean;
+  /**
+   * 批量降级多选集（需求变更 12 / D-79）：一次 updateProject 一条历史，
+   * 可撤销可重做；整批拒绝时 showNotice 不写入。
+   */
+  indentBatch(taskIds: string[]): boolean;
+  /** 批量升级多选集（语义同上，label「批量升级」） */
+  outdentBatch(taskIds: string[]): boolean;
   moveByDrag(sourceId: string, targetId: string, position: DropPosition): boolean;
   copyTask(taskId: string): boolean;
   pasteTask(afterId: string | null): boolean;
@@ -187,6 +196,44 @@ export function useWbsStructure(): WbsStructureApi {
     [endEdit, showNotice],
   );
 
+  const indentBatch = useCallback(
+    (taskIds: string[]): boolean => {
+      const state = useProjectStore.getState();
+      const project = state.project;
+      if (!project) return false;
+      const result = indentTasks(project.tasks, taskIds);
+      if (!result.ok) {
+        showNotice(result.error);
+        return false;
+      }
+      state.updateProject((draft) => {
+        draft.tasks = toWritableDraft(result.value);
+      }, '批量降级');
+      endEdit();
+      return true;
+    },
+    [endEdit, showNotice],
+  );
+
+  const outdentBatch = useCallback(
+    (taskIds: string[]): boolean => {
+      const state = useProjectStore.getState();
+      const project = state.project;
+      if (!project) return false;
+      const result = outdentTasks(project.tasks, taskIds);
+      if (!result.ok) {
+        showNotice(result.error);
+        return false;
+      }
+      state.updateProject((draft) => {
+        draft.tasks = toWritableDraft(result.value);
+      }, '批量升级');
+      endEdit();
+      return true;
+    },
+    [endEdit, showNotice],
+  );
+
   const moveByDrag = useCallback(
     (sourceId: string, targetId: string, position: DropPosition): boolean => {
       const state = useProjectStore.getState();
@@ -261,6 +308,8 @@ export function useWbsStructure(): WbsStructureApi {
     deleteTask,
     indent,
     outdent,
+    indentBatch,
+    outdentBatch,
     moveByDrag,
     copyTask,
     pasteTask,

@@ -4,9 +4,11 @@
  * 链接（M5）为占位禁用按钮；缩放（日/周/月/季）控制右侧甘特图；
  * 关键路径开关控制红点列与甘特红色高亮。
  */
+import { useMemo } from 'react';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
 import { GANTT_ZOOM_LABELS, GANTT_ZOOM_ORDER } from '../../lib/ganttZoom';
+import { filterVisibleIds } from '../../lib/wbsRows';
 import { TOOLBAR_HEIGHT } from '../layout/layoutConstants';
 import type { WbsStructureApi } from '../../hooks/useWbsStructure';
 
@@ -23,10 +25,26 @@ const PLACEHOLDER_CLASS =
 
 export function WbsToolbar({ structure, onRequestDelete }: WbsToolbarProps) {
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
+  const schedule = useProjectStore((state) => state.schedule);
+  const selectedTaskIds = useUiStore((state) => state.selectedTaskIds);
   const showCritical = useUiStore((state) => state.showCritical);
   const toggleShowCritical = useUiStore((state) => state.toggleShowCritical);
   const zoomLevel = useUiStore((state) => state.zoomLevel);
   const setZoomLevel = useUiStore((state) => state.setZoomLevel);
+
+  // 多选态（需求变更 12 / D-79）：可见多选 ≥2 行时升降级作用于整组
+  const multiIds = useMemo(
+    () => (schedule ? filterVisibleIds(schedule.tasks, selectedTaskIds) : []),
+    [schedule, selectedTaskIds],
+  );
+  const isMulti = multiIds.length >= 2;
+  const hasSelection = selectedTaskId !== null || multiIds.length > 0;
+  const outdentTitle = isMulti
+    ? `批量升级：作用于选中的 ${multiIds.length} 行（一次撤销）`
+    : '升级选中行（Shift+Tab）';
+  const indentTitle = isMulti
+    ? `批量降级：作用于选中的 ${multiIds.length} 行（一次撤销）`
+    : '降级选中行（Tab）';
 
   return (
     <div
@@ -72,8 +90,12 @@ export function WbsToolbar({ structure, onRequestDelete }: WbsToolbarProps) {
         type="button"
         className={BUTTON_CLASS}
         data-testid="toolbar-outdent"
-        disabled={!selectedTaskId}
-        onClick={() => selectedTaskId && structure.outdent(selectedTaskId)}
+        title={outdentTitle}
+        disabled={!hasSelection}
+        onClick={() => {
+          if (isMulti) structure.outdentBatch(multiIds);
+          else if (selectedTaskId) structure.outdent(selectedTaskId);
+        }}
       >
         升级
       </button>
@@ -81,8 +103,12 @@ export function WbsToolbar({ structure, onRequestDelete }: WbsToolbarProps) {
         type="button"
         className={BUTTON_CLASS}
         data-testid="toolbar-indent"
-        disabled={!selectedTaskId}
-        onClick={() => selectedTaskId && structure.indent(selectedTaskId)}
+        title={indentTitle}
+        disabled={!hasSelection}
+        onClick={() => {
+          if (isMulti) structure.indentBatch(multiIds);
+          else if (selectedTaskId) structure.indent(selectedTaskId);
+        }}
       >
         降级
       </button>

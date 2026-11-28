@@ -4,16 +4,25 @@
  * 选中任务时显示任务名 / 起止日期 / 工期 / 总浮时（12.6 M5-1）。
  */
 import { countWorkingDaysInclusive, parseDateOnly } from '@planmini/core';
+import { useMemo } from 'react';
 import { useProjectStore } from '../../store/projectStore';
+import { useUiStore } from '../../store/uiStore';
+import { filterVisibleIds } from '../../lib/wbsRows';
 
 export function StatusBar() {
   const project = useProjectStore((state) => state.project);
   const schedule = useProjectStore((state) => state.schedule);
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
+  const selectedTaskIds = useUiStore((state) => state.selectedTaskIds);
 
   const taskCount = project?.tasks.length ?? 0;
   const criticalCount = schedule?.tasks.filter((task) => task.isCritical).length ?? 0;
   const selected = selectedTaskId !== null ? schedule?.byId[selectedTaskId] : undefined;
+  // 多选态（需求变更 12 / D-79）：按可见行计，≥2 行时显示「已选 N 项」
+  const multiCount = useMemo(
+    () => (schedule ? filterVisibleIds(schedule.tasks, selectedTaskIds).length : 0),
+    [schedule, selectedTaskIds],
+  );
 
   let durationText = '—';
   let rangeText = '—';
@@ -40,6 +49,9 @@ export function StatusBar() {
       <span data-testid="statusbar-duration">总工期 {durationText}</span>
       <span data-testid="statusbar-range">{rangeText}</span>
       <span data-testid="statusbar-critical">关键 {criticalCount}</span>
+      {multiCount >= 2 ? (
+        <span data-testid="statusbar-selection">已选 {multiCount} 项</span>
+      ) : null}
       {selected ? (
         <>
           <span className="ml-auto font-medium text-slate-800" data-testid="statusbar-task-name">
