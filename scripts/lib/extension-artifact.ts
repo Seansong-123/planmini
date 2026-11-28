@@ -5,16 +5,19 @@
  */
 
 /**
- * manifest 不允许出现的键（D-77 最小权限面：无注入脚本 / 自定义 CSP / 主机权限）。
+ * manifest 不允许出现的键（D-77 最小权限面：无注入脚本 / 自定义 CSP / 任意主机权限）。
  * background 例外：D-78 起必须有 background.service_worker=background.js
  * （action.onClicked 开新标签页，见 requireBackground），故不在禁止清单里。
+ * host_permissions 例外：D-80 允许且仅允许本机转换器 origin（见 ALLOWED_HOST_PERMISSIONS）。
  */
 const FORBIDDEN_MANIFEST_KEYS = [
   'content_scripts',
   'content_security_policy',
-  'host_permissions',
   'web_accessible_resources',
 ] as const;
+
+/** D-80：host_permissions 白名单——本地 .mpp 转换 sidecar，仅本机回环 */
+const ALLOWED_HOST_PERMISSIONS = ['http://127.0.0.1:8377/*'] as const;
 
 /** MV3 version：1~4 段点分整数 */
 const VERSION_PATTERN = /^\d+(?:\.\d+){0,3}$/;
@@ -34,6 +37,7 @@ export interface ExtensionManifest {
   action: { default_title: string };
   background: { service_worker: string };
   permissions: string[];
+  host_permissions: string[];
 }
 
 function requireString(m: Record<string, unknown>, key: string): string {
@@ -117,6 +121,28 @@ function requirePermissions(m: Record<string, unknown>): string[] {
   return [];
 }
 
+/** D-80：host_permissions 只允许本地转换器 origin，其余一律拒绝 */
+function requireHostPermissions(m: Record<string, unknown>): string[] {
+  const value = m['host_permissions'];
+  if (value !== undefined && !Array.isArray(value)) {
+    throw new ManifestError('manifest.host_permissions 必须是数组');
+  }
+  const list = value ?? [];
+  if (list.some((item) => typeof item !== 'string')) {
+    throw new ManifestError('manifest.host_permissions 必须全是字符串');
+  }
+  const allowed = ALLOWED_HOST_PERMISSIONS as readonly string[];
+  for (const pattern of list) {
+    if (!allowed.includes(pattern)) {
+      throw new ManifestError(
+        `manifest.host_permissions 含白名单外条目：${pattern}`
+          + '（D-80 仅允许本地 .mpp 转换器 http://127.0.0.1:8377/*）',
+      );
+    }
+  }
+  return list;
+}
+
 /** 解析并收窄 manifest.json 文本；任何结构违规抛 ManifestError */
 export function parseManifest(raw: string): ExtensionManifest {
   let parsed: unknown;
@@ -136,7 +162,7 @@ export function parseManifest(raw: string): ExtensionManifest {
   for (const key of FORBIDDEN_MANIFEST_KEYS) {
     if (key in m) {
       throw new ManifestError(
-        `manifest.${key} 不允许出现（D-77 纯页面扩展，无 SW / 注入 / 主机权限）`,
+        `manifest.${key} 不允许出现（D-77 纯页面扩展，无 SW / 注入 / 自定义 CSP）`,
       );
     }
   }
@@ -153,6 +179,7 @@ export function parseManifest(raw: string): ExtensionManifest {
     action: requireAction(m),
     background: requireBackground(m),
     permissions: requirePermissions(m),
+    host_permissions: requireHostPermissions(m),
   };
 }
 

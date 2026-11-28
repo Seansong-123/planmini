@@ -1,7 +1,7 @@
 /**
  * 本地项目文件导入向导（主文档 7.7 / docs/本地文件导入方案.md）。
  * 三步：选择文件 → 预览/列映射/警告 → 创建新项目。
- * .mpp 直接拒绝；每次导入创建新项目，绝不覆盖现有项目。
+ * .mpp 走本地转换器流程（D-80，MppConvertFlow）；每次导入创建新项目，绝不覆盖现有项目。
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,7 +10,6 @@ import {
   buildProjectFromImport,
   detectImportFileKind,
   importExcelWorkbook,
-  MPP_REJECT_MESSAGE,
   parseMppXml,
   type ExcelColumnMapping,
   type ImportResult,
@@ -18,7 +17,9 @@ import {
 import { projectRepository } from '../../db/projectRepository';
 import { defaultStartDate, getTemplate } from '../../lib/calendarTemplates';
 import { readFileArrayBuffer, readFileText } from '../../lib/fileReader';
+import { parseProjectFile } from '../../lib/projectFile';
 import { Dialog } from '../common/Dialog';
+import { MppConvertFlow } from './MppConvertFlow';
 import { ImportPreviewStep, buildCalendar, type ImportMode } from './ImportPreviewStep';
 
 export type ImportWizardStep = 'file' | 'preview' | 'confirm';
@@ -48,6 +49,8 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
   const [fileError, setFileError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [creating, setCreating] = useState(false);
+  /** .mpp 走本地转换器流程（D-80）：持有文件交给 MppConvertFlow */
+  const [mppFile, setMppFile] = useState<File | null>(null);
 
   const built = useMemo(() => {
     if (!result || needsMapping) return null;
@@ -72,6 +75,7 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
     setFileError(null);
     setParsing(false);
     setCreating(false);
+    setMppFile(null);
   };
 
   const applyResult = (parsed: ImportResult, name: string): void => {
@@ -89,7 +93,8 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
     try {
       const kind = detectImportFileKind(file.name);
       if (kind === 'mpp') {
-        setFileError(MPP_REJECT_MESSAGE);
+        // D-80：不再直接拒绝，交给本地转换器流程（探测 sidecar → 转换 → 引导）
+        setMppFile(file);
         return;
       }
       if (kind === 'planminiJson') {
@@ -157,6 +162,14 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
     }
   };
 
+  /** .mpp 本地转换完成（D-80）：PlanMiniFile JSON 走现有 JSON 导入链路创建新项目 */
+  const handleMppImport = async (fileText: string): Promise<void> => {
+    const project = parseProjectFile(fileText);
+    const imported = await projectRepository.importProject(project);
+    onClose();
+    navigate(`/project/${imported.id}`);
+  };
+
   return (
     <Dialog
       open={open}
@@ -168,11 +181,19 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
       wide
     >
       <p className="text-xs text-slate-500">{STEP_LABEL[step]}</p>
-      {step === 'file' ? (
+      {step === 'file' && mppFile ? (
+        <MppConvertFlow
+          file={mppFile}
+          onImport={handleMppImport}
+          onCancel={() => setMppFile(null)}
+        />
+      ) : null}
+
+      {step === 'file' && !mppFile ? (
         <div className="mt-4 space-y-3">
           <p className="text-sm text-slate-600">
-            支持 MS Project XML（.xml，推荐）与 Excel（.xlsx）。原生 .mpp 不支持，请先另存为
-            XML/Excel。
+            支持 MS Project XML（.xml，推荐）与 Excel（.xlsx）。原生 .mpp
+            需安装本地转换器后一键导入（数据不出本机，见 docs/MPP-CONVERTER.md）。
           </p>
           <input
             type="file"

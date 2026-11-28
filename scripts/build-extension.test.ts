@@ -41,6 +41,8 @@ describe('manifest.json 模板结构（D-78）', () => {
     expect(manifest.name).toBe('PlanMini 项目管理');
     expect(manifest.version).toBe('1.0.0');
     expect(manifest.permissions).toEqual([]);
+    // D-80：本地 .mpp 转换器 origin 是唯一的 host_permission
+    expect(manifest.host_permissions).toEqual(['http://127.0.0.1:8377/*']);
     expect(manifest.action.default_title).toBe('PlanMini 项目管理');
     expect(manifest.background.service_worker).toBe('background.js');
     expect(manifest.icons['128']).toBe('icons/extension-128.png');
@@ -84,6 +86,7 @@ describe('manifest 结构守卫', () => {
     action: { default_title: 'PlanMini 项目管理' },
     background: { service_worker: 'background.js' },
     permissions: [],
+    host_permissions: ['http://127.0.0.1:8377/*'],
   };
 
   it('manifest_version 2 拒绝', () => {
@@ -98,10 +101,17 @@ describe('manifest 结构守卫', () => {
     );
   });
 
-  it('出现 host_permissions 键拒绝', () => {
+  it('host_permissions 白名单条目通过、白名单外拒绝（D-80：仅本地转换器 origin）', () => {
+    expect(() => parseManifest(JSON.stringify(base))).not.toThrow();
     expect(() =>
       parseManifest(JSON.stringify({ ...base, host_permissions: ['https://*/*'] })),
-    ).toThrow(ManifestError);
+    ).toThrow(/host_permissions 含白名单外条目/);
+    expect(() =>
+      parseManifest(JSON.stringify({
+        ...base,
+        host_permissions: ['http://127.0.0.1:8377/*', 'https://evil.example/*'],
+      })),
+    ).toThrow(/host_permissions 含白名单外条目/);
   });
 
   it('出现 default_popup 键拒绝（D-78：改走 action.onClicked 开新标签页）', () => {
