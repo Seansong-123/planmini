@@ -24,7 +24,10 @@ test('冒烟：新建→加任务→改工期→看甘特→导出 Excel', async
   // 看甘特：任务条 2 条 + 非 WBS 日期渲染（2026-01-05 开始、3 天 → 完成 2026-01-07）
   await expect(page.getByTestId('wbs-cell-start-1')).toHaveText('2026-01-05');
   await expect(page.getByTestId('wbs-cell-finish-1')).toHaveText('2026-01-07');
-  await expect(page.locator('[data-testid^=gantt-bar-]')).toHaveCount(2);
+  // 排除条上名称标签（gantt-bar-label-，需求变更 3 / D-69）
+  await expect(
+    page.locator('[data-testid^=gantt-bar-]:not([data-testid^=gantt-bar-label-])'),
+  ).toHaveCount(2);
 
   // 导出 Excel
   const download = await exportStandardExcel(page);

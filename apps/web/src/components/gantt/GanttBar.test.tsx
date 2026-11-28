@@ -108,7 +108,7 @@ describe('GanttBar 任务名称标签（需求变更 3 / D-69）', () => {
     const label = screen.getByTestId('gantt-bar-label-t1');
     expect(label.textContent).toBe('需求分析');
     expect(label.className).not.toContain('text-white');
-    expect(label.className).toContain('text-slate-500');
+    expect(label.className).toContain('text-slate-600');
     const bar = screen.getByTestId('gantt-bar-t1');
     // 外移标签 left = 条右缘 + 间距，不再叠在条内
     expect(parseFloat(label.style.left)).toBeGreaterThan(parseFloat(bar.style.left));
@@ -129,7 +129,7 @@ describe('GanttBar 任务名称标签（需求变更 3 / D-69）', () => {
       />,
     );
     const label = screen.getByTestId('gantt-bar-label-short');
-    expect(label.className).toContain('text-slate-500');
+    expect(label.className).toContain('text-slate-600');
   });
 
   it('里程碑任务名显示菱形右侧深灰小字', () => {
@@ -150,7 +150,7 @@ describe('GanttBar 任务名称标签（需求变更 3 / D-69）', () => {
     );
     const label = screen.getByTestId('gantt-bar-label-m1');
     expect(label.textContent).toBe('上线里程碑');
-    expect(label.className).toContain('text-slate-500');
+    expect(label.className).toContain('text-slate-600');
     const diamond = screen.getByTestId('gantt-milestone-m1');
     expect(parseFloat(label.style.left)).toBeGreaterThan(parseFloat(diamond.style.left));
   });

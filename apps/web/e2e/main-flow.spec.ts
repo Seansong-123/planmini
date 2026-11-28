@@ -63,7 +63,10 @@ test('15.5 主流程：官网改版项目全链路', async ({ page }) => {
   await expect(page.getByTestId('wbs-cell-finish-5')).toHaveText('2026-02-09');
 
   // 5. 甘特图：任务条 + 里程碑总数 = 5；关键路径任务全部红色（#E5484D）
-  const barCount = await page.locator('[data-testid^=gantt-bar-]').count();
+  // 排除条上名称标签（gantt-bar-label-，需求变更 3 / D-69）
+  const barCount = await page
+    .locator('[data-testid^=gantt-bar-]:not([data-testid^=gantt-bar-label-])')
+    .count();
   const milestoneCount = await page.locator('[data-testid^=gantt-milestone-]').count();
   expect(barCount).toBe(4);
   expect(milestoneCount).toBe(1);

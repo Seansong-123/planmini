@@ -55,8 +55,10 @@ export function WbsEditor({ scrollRef }: WbsEditorProps) {
 
   useKeyboardShortcuts(structure, { onRequestDelete: handleRequestDelete, isModalOpen });
 
+  // min-h-0（需求变更 5 缺陷修复，2026-11-28）：flex-1 缺少 min-h-0 时 min-height:auto
+  // 按内容撑开，编辑器整体溢出父容器并与底部状态栏叠印（最后一行被状态栏文字盖住）
   return (
-    <div className="relative flex min-w-0 flex-1 flex-col" data-testid="wbs-editor">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-testid="wbs-editor">
       <WbsToolbar structure={structure} onRequestDelete={handleRequestDelete} />
       {notice ? (
         <div

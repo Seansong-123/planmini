@@ -202,7 +202,8 @@ function BarLabel({
       className={`pointer-events-none absolute text-[11px] leading-[18px] ${
         inline
           ? 'inset-y-0 left-1.5 right-1.5 truncate text-white'
-          : 'whitespace-nowrap text-slate-500'
+          : // slate-600：选中行浅蓝底（#EAF0FF）上仍满足 axe AA ≥4.5:1（slate-500 仅 4.17）
+            'whitespace-nowrap text-slate-600'
       }`}
       style={inline ? undefined : { left, top: BAR_TOP }}
       aria-hidden="true"

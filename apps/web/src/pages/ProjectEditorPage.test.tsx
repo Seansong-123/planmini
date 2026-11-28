@@ -225,3 +225,34 @@ describe('TopBar（经编辑页渲染）', () => {
     expect(await projectRepository.list()).toHaveLength(1);
   });
 });
+
+describe('OPT-1 需求 5 回归：状态栏独立布局行', () => {
+  it('状态栏不与 WBS 滚动区叠印：位于滚动容器外的同级布局行（2026-11-28 用户实测缺陷）', async () => {
+    await createAndRenderEditor('布局回归项目');
+    await screen.findByTestId('statusbar');
+    // 空项目没有表格；加一个任务让 WbsTable/滚动容器出现
+    fireEvent.click(screen.getByTestId('toolbar-add-task'));
+    await screen.findByTestId('wbs-scroll');
+    const statusbar = screen.getByTestId('statusbar');
+    const editor = screen.getByTestId('wbs-editor');
+    const scroll = screen.getByTestId('wbs-scroll');
+    // 1) 状态栏不在表格滚动容器内（不随内容滚动/叠印）
+    expect(scroll.contains(statusbar)).toBe(false);
+    // 2) 状态栏与主工作区是同一 flex column 容器的相邻子级 = 独立布局行
+    const leftPanel = editor.parentElement;
+    const mainArea = leftPanel?.parentElement;
+    expect(mainArea).toBeTruthy();
+    expect(statusbar.parentElement).toBe(mainArea?.parentElement);
+    // 3) 根因修复结构钉：编辑器根节点可收缩（min-h-0），滚动区 min-h-0 + overflow-auto
+    //    —— flexbox min-height:auto 缺失会让编辑器按内容撑开、越过状态栏（jsdom 无布局，
+    //    按类名钉住该结构约束）
+    expect(editor.className).toContain('min-h-0');
+    expect(scroll.className).toContain('min-h-0');
+    expect(scroll.className).toContain('overflow-auto');
+    // 4) 右面板甘特图同一主工作区：根节点 flex-1 + 内部滚动区独立（底部不叠印）
+    const gantt = screen.getByTestId('gantt-chart');
+    expect(gantt.className).toContain('flex-1');
+    expect(gantt.querySelector('[data-testid=gantt-scroll]')).toBeTruthy();
+    expect(gantt.querySelector('[data-testid=gantt-scroll]')?.className).toContain('min-h-0');
+  });
+});
