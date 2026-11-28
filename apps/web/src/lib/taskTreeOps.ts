@@ -169,11 +169,7 @@ function sortIdsByPreorder(tasks: Task[], ids: string[]): string[] {
 }
 
 /** 节点是否存在选中集内的祖先（沿父链上溯） */
-function hasSelectedAncestor(
-  byId: Map<string, Task>,
-  selected: Set<string>,
-  id: string,
-): boolean {
+function hasSelectedAncestor(byId: Map<string, Task>, selected: Set<string>, id: string): boolean {
   let current = byId.get(id);
   while (current && current.parentId !== null) {
     if (selected.has(current.parentId)) return true;
@@ -252,7 +248,10 @@ export function outdentTasks(tasks: Task[], ids: string[]): TreeOpResult<Task[]>
   const subtreeOf = new Map<string, Task[]>();
   for (const topId of tops) {
     const idsSet = new Set(collectSubtreeIds(tasks, topId));
-    subtreeOf.set(topId, tasks.filter((task) => idsSet.has(task.id)));
+    subtreeOf.set(
+      topId,
+      tasks.filter((task) => idsSet.has(task.id)),
+    );
   }
   const movedIds = new Set([...subtreeOf.values()].flat().map((task) => task.id));
   const next = tasks.filter((task) => !movedIds.has(task.id));

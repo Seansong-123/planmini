@@ -264,12 +264,7 @@ describe('批量降级 indentTasks（D-79）', () => {
   });
 
   it('块内携带子任务随迁（间隔行为选中祖先的后代，自动并入块）', () => {
-    const tasks = makeTasks([
-      { id: 'a' },
-      { id: 'b' },
-      { id: 'b1', parentId: 'b' },
-      { id: 'c' },
-    ]);
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b' }, { id: 'b1', parentId: 'b' }, { id: 'c' }]);
     const result = indentTasks(tasks, ['b', 'c']);
     if (!result.ok) throw new Error(result.error);
     expect(shape(result.value)).toEqual(['a(root#0)', 'b(a#0)', 'b1(b#0)', 'c(a#1)']);
@@ -365,7 +360,11 @@ describe('批量升级 outdentTasks（D-79）', () => {
     list.map((t) => `${t.id}(${t.parentId ?? 'root'}#${t.order})`);
 
   it('同父多行提升保持相对顺序（1.1、1.2 → 2、3）', () => {
-    const tasks = makeTasks([{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'a2', parentId: 'a', order: 1 }]);
+    const tasks = makeTasks([
+      { id: 'a' },
+      { id: 'a1', parentId: 'a' },
+      { id: 'a2', parentId: 'a', order: 1 },
+    ]);
     const result = outdentTasks(tasks, ['a1', 'a2']);
     if (!result.ok) throw new Error(result.error);
     expect(shape(result.value)).toEqual(['a(root#0)', 'a1(root#1)', 'a2(root#2)']);
@@ -417,7 +416,11 @@ describe('批量升级 outdentTasks（D-79）', () => {
   });
 
   it('单行批量升级与单选 outdentTask 等价', () => {
-    const tasks = makeTasks([{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'a2', parentId: 'a', order: 1 }]);
+    const tasks = makeTasks([
+      { id: 'a' },
+      { id: 'a1', parentId: 'a' },
+      { id: 'a2', parentId: 'a', order: 1 },
+    ]);
     const batch = outdentTasks(tasks, ['a1']);
     const single = outdentTask(tasks, 'a1');
     expect(batch).toEqual(single);

@@ -359,9 +359,9 @@ describe('多选与批量选择（需求变更 12 / D-79）', () => {
     await setupThree();
     fireEvent.click(row('1'));
     fireEvent.click(row('2'), { shiftKey: true });
-    const selectedRows = screen.getAllByTestId(/^wbs-row-/).filter(
-      (el) => el.getAttribute('data-selected') === 'true',
-    );
+    const selectedRows = screen
+      .getAllByTestId(/^wbs-row-/)
+      .filter((el) => el.getAttribute('data-selected') === 'true');
     expect(selectedRows.map((el) => el.getAttribute('data-testid'))).toEqual([
       'wbs-row-1',
       'wbs-row-2',

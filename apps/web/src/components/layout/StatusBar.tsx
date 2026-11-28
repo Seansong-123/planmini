@@ -49,9 +49,7 @@ export function StatusBar() {
       <span data-testid="statusbar-duration">总工期 {durationText}</span>
       <span data-testid="statusbar-range">{rangeText}</span>
       <span data-testid="statusbar-critical">关键 {criticalCount}</span>
-      {multiCount >= 2 ? (
-        <span data-testid="statusbar-selection">已选 {multiCount} 项</span>
-      ) : null}
+      {multiCount >= 2 ? <span data-testid="statusbar-selection">已选 {multiCount} 项</span> : null}
       {selected ? (
         <>
           <span className="ml-auto font-medium text-slate-800" data-testid="statusbar-task-name">
