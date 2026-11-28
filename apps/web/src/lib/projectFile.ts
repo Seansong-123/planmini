@@ -4,10 +4,14 @@
  * 导入规则：
  * 1. 校验 format === 'planmini' 且 formatVersion <= 1；
  * 2. 校验 project.schemaVersion === 1；
- * 3. 重新分配所有 id（含任务/依赖）并重建依赖引用；
- * 4. 导入为新项目，不覆盖现有项目。
+ * 3. 重新分配所有 id（含任务/依赖）并重建依赖引用；引用缺失的依赖沿用既有
+ *    行为静默丢弃（有测试钉住）；
+ * 4. 依赖图语义校验（D-85）：成环 / 摘要端点 / 自依赖 / 重复在写入前整体
+ *    拒绝——与 core validateProject 同口径，统一走 dependencyOps；
+ * 5. 导入为新项目，不覆盖现有项目。
  */
 import type { Dependency, ISODate, Project, Task } from '@planmini/core';
+import { validateDependencyGraph } from './dependencyOps';
 import { newId } from './id';
 
 export interface PlanMiniFile {
@@ -172,7 +176,12 @@ export function parseProjectFile(text: string): Project {
     fail('BAD_FORMAT_VERSION', `不支持的 formatVersion：${String(formatVersion)}（仅支持 1）`);
   }
   const project = checkProjectShape(parsed['project']);
-  return reassignProjectIds(project);
+  // 重分配 ID（引用缺失的依赖在此静默丢弃——既有行为，测试钉住）
+  const normalized = reassignProjectIds(project);
+  // D-85：坏依赖（环/摘要端点/自依赖/重复）在写入前整体拒绝
+  const dependencyError = validateDependencyGraph(normalized.tasks, normalized.dependencies);
+  if (dependencyError) fail('BAD_STRUCTURE', dependencyError);
+  return normalized;
 }
 
 /** 重新分配项目/任务/依赖全部 ID，并重建父子与依赖引用 */

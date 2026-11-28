@@ -175,6 +175,18 @@ describe('TaskDetailDrawer 依赖编辑（M5-1）', () => {
     expect(useProjectStore.getState().project?.dependencies).toHaveLength(1);
   });
 
+  it('D-85：抽屉添加前置成环（t2→t1 与既有 t1→t2 闭环）拒绝写入并提示', async () => {
+    await seedAndLoad(SPEC);
+    render(<TaskDetailDrawer />);
+    openDetail('t1');
+    // t1 的前置填 t2（WBS 1.2）：既有 t1→t2，再建 t2→t1 即成环
+    fireEvent.change(screen.getByTestId('detail-dep-add-wbs'), { target: { value: '1.2' } });
+    fireEvent.click(screen.getByTestId('detail-dep-add'));
+    expect(screen.getByTestId('detail-dep-error').textContent).toContain('不能形成环');
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(1);
+    expect(useProjectStore.getState().project?.dependencies[0]?.predecessorId).toBe('t1');
+  });
+
   it('后继列表只读（无编辑控件）', async () => {
     await seedAndLoad(SPEC);
     render(<TaskDetailDrawer />);

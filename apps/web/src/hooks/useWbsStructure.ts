@@ -4,7 +4,7 @@
  * 全部变更走 updateProject（可撤销）；失败时 showNotice 提示，不写入。
  */
 import { useCallback } from 'react';
-import type { Task, TaskType } from '@planmini/core';
+import type { Dependency, Task, TaskType } from '@planmini/core';
 import { getDescendantIds } from '@planmini/core';
 import {
   copySubtree,
@@ -20,6 +20,7 @@ import {
   removeSubtree,
   type DropPosition,
 } from '../lib/taskTreeOps';
+import { summaryDependencyConflicts } from '../lib/dependencyOps';
 import { getClipboard, setClipboard } from '../store/clipboard';
 import { newId } from '../lib/id';
 import { useProjectStore } from '../store/projectStore';
@@ -77,6 +78,33 @@ function toWritableDraft(tasks: Task[]): Task[] {
   return tasks.map((task) => ({ ...task }));
 }
 
+/**
+ * 结构变更依赖守卫（D-85 缺口修复）：变更后若有任务将成为摘要任务
+ * 且其上仍有依赖，整批拒绝并提示——摘要端点依赖会被 core 排期拒绝
+ * （SUMMARY_DEPENDENCY），不能等写入后让导出失败。
+ * 返回 true = 可写入；false = 已 showNotice 并拒绝。
+ */
+function useSummaryDependencyGuard(): (
+  label: string,
+  nextTasks: Task[],
+  dependencies?: Dependency[],
+) => boolean {
+  const showNotice = useUiStore((state) => state.showNotice);
+  return useCallback(
+    (label, nextTasks, dependencies) => {
+      const deps = dependencies ?? useProjectStore.getState().project?.dependencies ?? [];
+      const conflicts = summaryDependencyConflicts(nextTasks, deps);
+      if (conflicts.length === 0) return true;
+      const names = conflicts.map((task) => `「${task.name}」`).join('、');
+      showNotice(
+        `${label}被拒绝：任务${names}将成为摘要任务，但摘要任务不能设置依赖，请先删除其相关依赖`,
+      );
+      return false;
+    },
+    [showNotice],
+  );
+}
+
 function buildTask(type: TaskType): Task {
   return {
     id: newId(),
@@ -95,6 +123,7 @@ function buildTask(type: TaskType): Task {
 export function useWbsStructure(): WbsStructureApi {
   const showNotice = useUiStore((state) => state.showNotice);
   const endEdit = useUiStore((state) => state.endEdit);
+  const guardSummaryDeps = useSummaryDependencyGuard();
 
   const addTaskAfter = useCallback(
     (afterId: string | null, type: TaskType = 'task'): string | null => {
@@ -127,6 +156,7 @@ export function useWbsStructure(): WbsStructureApi {
       if (!project.tasks.some((task) => task.id === parentId)) return null;
       const newTask = buildTask('task');
       const tasks = insertChild(project.tasks, parentId, newTask);
+      if (!guardSummaryDeps('新增子任务', tasks)) return null;
       state.updateProject((draft) => {
         draft.tasks = toWritableDraft(tasks);
         const parent = draft.tasks.find((task) => task.id === parentId);
@@ -136,7 +166,7 @@ export function useWbsStructure(): WbsStructureApi {
       endEdit();
       return newTask.id;
     },
-    [endEdit],
+    [endEdit, guardSummaryDeps],
   );
 
   const deleteTask = useCallback(
@@ -168,13 +198,14 @@ export function useWbsStructure(): WbsStructureApi {
         showNotice(result.error);
         return false;
       }
+      if (!guardSummaryDeps('降级', result.value)) return false;
       state.updateProject((draft) => {
         draft.tasks = toWritableDraft(result.value);
       }, '降级任务');
       endEdit();
       return true;
     },
-    [endEdit, showNotice],
+    [endEdit, guardSummaryDeps, showNotice],
   );
 
   const outdent = useCallback(
@@ -206,13 +237,14 @@ export function useWbsStructure(): WbsStructureApi {
         showNotice(result.error);
         return false;
       }
+      if (!guardSummaryDeps('批量降级', result.value)) return false;
       state.updateProject((draft) => {
         draft.tasks = toWritableDraft(result.value);
       }, '批量降级');
       endEdit();
       return true;
     },
-    [endEdit, showNotice],
+    [endEdit, guardSummaryDeps, showNotice],
   );
 
   const outdentBatch = useCallback(
@@ -244,6 +276,7 @@ export function useWbsStructure(): WbsStructureApi {
         showNotice(result.error);
         return false;
       }
+      if (!guardSummaryDeps('移动', result.value)) return false;
       state.updateProject((draft) => {
         draft.tasks = toWritableDraft(result.value);
       }, '移动任务');
@@ -251,7 +284,7 @@ export function useWbsStructure(): WbsStructureApi {
       endEdit();
       return true;
     },
-    [endEdit, showNotice],
+    [endEdit, guardSummaryDeps, showNotice],
   );
 
   const copyTask = useCallback((taskId: string): boolean => {
@@ -278,6 +311,7 @@ export function useWbsStructure(): WbsStructureApi {
         newId,
       );
       if (!result) return false;
+      if (!guardSummaryDeps('粘贴', result.tasks, result.dependencies)) return false;
       state.updateProject((draft) => {
         draft.tasks = toWritableDraft(result.tasks);
         draft.dependencies = result.dependencies.map((dep) => ({ ...dep }));
@@ -288,7 +322,7 @@ export function useWbsStructure(): WbsStructureApi {
       }
       return true;
     },
-    [showNotice],
+    [guardSummaryDeps, showNotice],
   );
 
   const toggleFlagged = useCallback((taskId: string): void => {

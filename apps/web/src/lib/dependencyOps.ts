@@ -2,8 +2,10 @@
  * 前置依赖写入校验（主文档 2.3.3）。
  * 依赖不能指向自己 / 摘要任务；同一对任务只允许一条依赖；不能形成环。
  * 解析结果映射为新的依赖集合（替换该任务全部前置依赖）。
+ * D-85：本文件是依赖合法性的唯一校验入口——除新增/编辑前置的四个 UI 入口外，
+ * 结构变更（升降级/加子/移动/粘贴）与文件导入也经此处提炼的纯函数校验。
  */
-import type { Dependency } from '@planmini/core';
+import type { Dependency, Task } from '@planmini/core';
 import { findDependencyCycle, type ParsedPredecessor } from './predecessorText';
 
 export type DependencyValidationResult =
@@ -104,6 +106,66 @@ export function validateNewDependency(
   ]);
   if (cycle) {
     return `不能形成环：${cycle.join(' → ')}`;
+  }
+  return null;
+}
+
+/**
+ * 结构变更预检（D-85 缺口修复）：在 resultingTasks 下哪些任务会成为摘要任务
+ * （有子任务）且仍是依赖端点。这类结构变更会把合法依赖变成 core 拒绝的
+ * SUMMARY_DEPENDENCY，必须在写入前整批拒绝。
+ * 返回违规的摘要任务（去重，按 tasks 顺序）。
+ */
+export function summaryDependencyConflicts(tasks: Task[], dependencies: Dependency[]): Task[] {
+  const summaryIds = new Set(
+    tasks.filter((task) => task.parentId !== null).map((task) => task.parentId),
+  );
+  const offenders = new Set<string>();
+  for (const dep of dependencies) {
+    if (summaryIds.has(dep.predecessorId)) offenders.add(dep.predecessorId);
+    if (summaryIds.has(dep.successorId)) offenders.add(dep.successorId);
+  }
+  return tasks.filter((task) => offenders.has(task.id));
+}
+
+/**
+ * 全量依赖图合法性校验（D-85 导入门禁；与 core validateProject 同口径）：
+ * 引用存在 / 自依赖 / 重复依赖 / 摘要端点 / 成环。
+ * 合法返回 null，非法返回中文原因（带任务名或依赖序号，可直接展示）。
+ * 供 .planmini.json 导入链路（parseProjectFile）使用，坏依赖在写入前整体拒绝。
+ */
+export function validateDependencyGraph(tasks: Task[], dependencies: Dependency[]): string | null {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const summaryIds = new Set(
+    tasks.filter((task) => task.parentId !== null).map((task) => task.parentId),
+  );
+  const nameOf = (id: string): string => {
+    const task = byId.get(id);
+    return task ? `「${task.name}」` : '未知任务';
+  };
+  const seenPairs = new Set<string>();
+  for (let index = 0; index < dependencies.length; index++) {
+    const dep = dependencies[index]!;
+    const label = `第 ${index + 1} 条依赖`;
+    if (dep.predecessorId === dep.successorId) {
+      return `${label}：任务${nameOf(dep.predecessorId)}的依赖指向自己`;
+    }
+    if (!byId.has(dep.predecessorId) || !byId.has(dep.successorId)) {
+      return `${label}引用了不存在的任务`;
+    }
+    const pairKey = `${dep.predecessorId}->${dep.successorId}`;
+    if (seenPairs.has(pairKey)) {
+      return `${label}：任务${nameOf(dep.predecessorId)}与${nameOf(dep.successorId)}之间存在重复依赖`;
+    }
+    seenPairs.add(pairKey);
+    if (summaryIds.has(dep.predecessorId) || summaryIds.has(dep.successorId)) {
+      const summaryId = summaryIds.has(dep.predecessorId) ? dep.predecessorId : dep.successorId;
+      return `${label}：摘要任务不能设置依赖（任务${nameOf(summaryId)}）`;
+    }
+  }
+  const cycle = findDependencyCycle(dependencies);
+  if (cycle) {
+    return `依赖形成环：${cycle.map(nameOf).join(' → ')}`;
   }
   return null;
 }

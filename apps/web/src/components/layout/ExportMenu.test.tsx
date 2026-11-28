@@ -151,6 +151,33 @@ describe('ExportMenu', () => {
     expect(screen.getByTestId('export-excel-error').textContent).toContain('导出失败');
   });
 
+  it('D-85：schedule 校验失败时展示明细并拦截导出（不调用 exporter）', async () => {
+    useProjectStore.setState({
+      scheduleErrors: [{ code: 'CYCLE', message: '任务依赖存在环：t1 → t1', taskIds: ['t1'] }],
+    });
+    render(<ExportMenu />);
+    await openMenu();
+    fireEvent.click(screen.getByTestId('export-excel-standard'));
+    expect(await screen.findByTestId('export-error-detail')).toBeTruthy();
+    const text = screen.getByTestId('export-excel-error').textContent ?? '';
+    expect(text).toContain('数据未通过排期校验，已阻止导出');
+    expect(text).toContain('循环依赖');
+    expect(text).toContain('需求分析');
+    expect(exportMock).not.toHaveBeenCalled();
+  });
+
+  it('D-85：文件生成异常与校验拦截区分，并透出底层原因', async () => {
+    exportMock.mockRejectedValue(new Error('ExcelJS 写入失败'));
+    render(<ExportMenu />);
+    await openMenu();
+    fireEvent.click(screen.getByTestId('export-excel-standard'));
+    expect(await screen.findByTestId('export-excel-error')).toBeTruthy();
+    const text = screen.getByTestId('export-excel-error').textContent ?? '';
+    expect(text).toContain('导出失败：文件生成异常');
+    expect(text).toContain('ExcelJS 写入失败');
+    expect(screen.queryByTestId('export-error-detail')).toBeNull();
+  });
+
   it('Ctrl/Cmd+E 触发标准导出（主文档 2.6）', async () => {
     render(<ExportMenu />);
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true });

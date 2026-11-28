@@ -11,6 +11,7 @@ import { useUiStore } from '../store/uiStore';
 import { TopBar } from '../components/layout/TopBar';
 import { StatusBar } from '../components/layout/StatusBar';
 import { WarningBanner } from '../components/layout/WarningBanner';
+import { ScheduleErrorBanner } from '../components/layout/ScheduleErrorBanner';
 import { PanelDivider } from '../components/layout/PanelDivider';
 import { ProjectSettingsDrawer } from '../components/settings/ProjectSettingsDrawer';
 import { ImportWizard } from '../components/import/ImportWizard';
@@ -76,6 +77,7 @@ export function ProjectEditorPage() {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenImport={() => setImportOpen(true)}
       />
+      <ScheduleErrorBanner />
       <WarningBanner />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-col" style={{ width: leftPanelWidth, flex: '0 0 auto' }}>

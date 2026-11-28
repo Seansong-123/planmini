@@ -293,6 +293,107 @@ describe('useWbsStructure 批量升降级（需求变更 12 / D-79）', () => {
   });
 });
 
+describe('useWbsStructure 摘要端点依赖守卫（D-85 缺口修复）', () => {
+  /** a 携带前置依赖（x→a）；把别的行降级/加子/移入 a 会让 a 变摘要 → 必须整批拒绝 */
+  it('indent：前一任务带依赖将被变摘要，拒绝写入并提示', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+        { id: 'x', name: '上游', order: 2 },
+      ],
+      deps: [{ predecessorId: 'x', successorId: 'a' }],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.indent('b'))).toBe(false);
+    expect(useUiStore.getState().notice).toContain('降级被拒绝');
+    expect(useUiStore.getState().notice).toContain('任务一');
+    expect(useProjectStore.getState().schedule?.byId['b']?.wbs).toBe('2');
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(1);
+    expect(useProjectStore.getState().history.undo).toHaveLength(0);
+  });
+
+  it('indent：依赖不触及新摘要任务时降级成功（正向对照）', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+        { id: 'x', name: '下游', order: 2 },
+      ],
+      deps: [{ predecessorId: 'b', successorId: 'x' }],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    // a 变摘要但 b→x 与 a 无关，降级放行
+    expect(actCall(() => result.current.indent('b'))).toBe(true);
+    expect(useProjectStore.getState().schedule?.byId['b']?.wbs).toBe('1.1');
+    expect(useProjectStore.getState().project?.dependencies).toHaveLength(1);
+  });
+
+  it('indentBatch：块顶前一任务带依赖被变摘要，整批拒绝', async () => {
+    await load({
+      tasks: [
+        { id: 'a', name: '任务一' },
+        { id: 'b', name: '任务二', order: 1 },
+        { id: 'c', name: '任务三', order: 2 },
+      ],
+      deps: [{ predecessorId: 'a', successorId: 'c' }],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.indentBatch(['b', 'c']))).toBe(false);
+    expect(useUiStore.getState().notice).toContain('批量降级被拒绝');
+    expect(useProjectStore.getState().schedule?.byId['c']?.wbs).toBe('3');
+    expect(useProjectStore.getState().history.undo).toHaveLength(0);
+  });
+
+  it('addChild：父任务带依赖时拒绝新增子任务', async () => {
+    await load({
+      tasks: [
+        { id: 'p', name: '父任务' },
+        { id: 'x', name: '下游', order: 1 },
+      ],
+      deps: [{ predecessorId: 'p', successorId: 'x' }],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.addChild('p'))).toBeNull();
+    expect(useUiStore.getState().notice).toContain('新增子任务被拒绝');
+    expect(useProjectStore.getState().project?.tasks).toHaveLength(2);
+  });
+
+  it('moveByDrag：拖入的目标带依赖被变摘要，拒绝移动', async () => {
+    await load({
+      tasks: [
+        { id: 'p', name: '父' },
+        { id: 'x', name: '游离', order: 1 },
+        { id: 'z', name: '上游', order: 2 },
+      ],
+      deps: [{ predecessorId: 'z', successorId: 'p' }],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    expect(actCall(() => result.current.moveByDrag('x', 'p', 'inside'))).toBe(false);
+    expect(useUiStore.getState().notice).toContain('移动被拒绝');
+    const tasks = useProjectStore.getState().project?.tasks ?? [];
+    expect(tasks.find((t) => t.id === 'x')?.parentId).toBeNull();
+  });
+
+  it('paste：剪贴板子树内含摘要端点依赖时拒绝写入（坏数据经导入可存在）', async () => {
+    // 摘要 a 上挂内部依赖 a→a2（只有导入坏数据才可能出现；seed 直写 DB 模拟）
+    await load({
+      tasks: [
+        { id: 'a', name: '阶段' },
+        { id: 'a1', name: '子一', parentId: 'a' },
+        { id: 'a2', name: '子二', parentId: 'a', order: 1 },
+        { id: 'b', name: '目标行', order: 1 },
+      ],
+      deps: [{ predecessorId: 'a', successorId: 'a2' }],
+    });
+    const { result } = renderHook(() => useWbsStructure());
+    actCall(() => result.current.copyTask('a'));
+    expect(actCall(() => result.current.pasteTask('b'))).toBe(false);
+    expect(useUiStore.getState().notice).toContain('粘贴被拒绝');
+    expect(useProjectStore.getState().project?.tasks).toHaveLength(4);
+  });
+});
+
 describe('useWbsStructure 拖拽移动', () => {
   it('moveByDrag 落到目标内部成为子任务', async () => {
     await load({

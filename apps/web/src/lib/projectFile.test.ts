@@ -148,4 +148,59 @@ describe('projectFile', () => {
     expect(grandchild?.parentId).toBe(child?.id);
     expect(grandchild?.id).not.toBe('g1');
   });
+  // ---- D-85：依赖图语义校验（写入前整体拒绝坏依赖） ----
+
+  function expectRejected(text: string, messagePart: string): void {
+    try {
+      parseProjectFile(text);
+      expect.unreachable('应当抛出错误');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ProjectFileError);
+      expect((error as ProjectFileError).code).toBe('BAD_STRUCTURE');
+      expect((error as ProjectFileError).message).toContain(messagePart);
+    }
+  }
+
+  it('parse 拒绝成环依赖（A→B→A）并给出任务名', () => {
+    const project = makeProject();
+    // c1→t1 既有，补 t1→c1 成环
+    project.dependencies.push({
+      id: 'd_cycle',
+      predecessorId: 't1',
+      successorId: 'c1',
+      type: 'FS',
+      lag: 0,
+    });
+    expectRejected(serializeProjectFile(project), '依赖形成环');
+  });
+
+  it('parse 拒绝摘要任务端点依赖', () => {
+    const project = makeProject();
+    // s1 是摘要（有子任务 c1）
+    project.dependencies.push({
+      id: 'd_summary',
+      predecessorId: 't1',
+      successorId: 's1',
+      type: 'FS',
+      lag: 0,
+    });
+    expectRejected(serializeProjectFile(project), '摘要任务不能设置依赖');
+  });
+
+  it('parse 拒绝自依赖与重复依赖', () => {
+    const project = makeProject();
+    project.dependencies = [
+      { id: 'd_self', predecessorId: 't1', successorId: 't1', type: 'FS', lag: 0 },
+    ];
+    expectRejected(serializeProjectFile(project), '指向自己');
+    const dup = makeProject();
+    dup.dependencies.push({
+      id: 'd_dup',
+      predecessorId: 'c1',
+      successorId: 't1',
+      type: 'FS',
+      lag: 0,
+    });
+    expectRejected(serializeProjectFile(dup), '重复依赖');
+  });
 });

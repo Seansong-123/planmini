@@ -17,7 +17,7 @@ import {
 import { projectRepository } from '../../db/projectRepository';
 import { defaultStartDate, getTemplate } from '../../lib/calendarTemplates';
 import { readFileArrayBuffer, readFileText } from '../../lib/fileReader';
-import { parseProjectFile } from '../../lib/projectFile';
+import { parseProjectFile, ProjectFileError } from '../../lib/projectFile';
 import { Dialog } from '../common/Dialog';
 import { MppConvertFlow } from './MppConvertFlow';
 import { ImportPreviewStep, buildCalendar, type ImportMode } from './ImportPreviewStep';
@@ -162,12 +162,19 @@ export function ImportWizard({ open, onClose }: ImportWizardProps) {
     }
   };
 
-  /** .mpp 本地转换完成（D-80）：PlanMiniFile JSON 走现有 JSON 导入链路创建新项目 */
+  /** .mpp 本地转换完成（D-80）：PlanMiniFile JSON 走现有 JSON 导入链路创建新项目；
+   *  D-85：parseProjectFile 含依赖图语义校验，坏依赖抛错时在向导内提示而非未捕获 */
   const handleMppImport = async (fileText: string): Promise<void> => {
-    const project = parseProjectFile(fileText);
-    const imported = await projectRepository.importProject(project);
-    onClose();
-    navigate(`/project/${imported.id}`);
+    try {
+      const project = parseProjectFile(fileText);
+      const imported = await projectRepository.importProject(project);
+      onClose();
+      navigate(`/project/${imported.id}`);
+    } catch (error) {
+      setFileError(
+        error instanceof ProjectFileError ? `导入失败：${error.message}` : '导入失败：文件无法解析',
+      );
+    }
   };
 
   return (
