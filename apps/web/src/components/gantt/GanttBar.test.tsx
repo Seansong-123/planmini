@@ -92,7 +92,12 @@ describe('GanttBar flagged 星标（需求变更 2 / D-68）', () => {
     // 条色语义不变：flagged 非关键仍是普通蓝
     expect(screen.getByTestId('gantt-bar-t1').style.backgroundColor).toBe(RGB_NORMAL);
     rerender(
-      <GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible={false} />,
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
     );
     expect(screen.queryByTestId('gantt-flag-t1')).toBeNull();
   });

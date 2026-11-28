@@ -1,21 +1,31 @@
 /**
- * 行内编辑提交逻辑（主文档 2.3.2 / 2.3.3）。
+ * 行内编辑提交逻辑（主文档 2.3.2 / 2.3.3 + 需求变更 1 / D-67）。
  * 校验失败返回错误信息（编辑器红框提示、不写入）；
  * 校验通过走 updateProject（可撤销）并结束编辑。
+ * 开始列：写 SNET（已有 SNET/MSO 更新日期）；被依赖顶回时 toast 提示。
+ * 完成列：保持当前开始不变，按工作日数反算工期；<1 工作日拦截。
  */
 import { useCallback } from 'react';
-import type { TaskType } from '@planmini/core';
+import { countWorkingDaysInclusive, parseDateOnly } from '@planmini/core';
+import type { ISODate } from '@planmini/core';
 import { useProjectStore } from '../store/projectStore';
 import { useUiStore, type EditingCell, type EditableField } from '../store/uiStore';
 import { applyPredecessors } from '../lib/dependencyOps';
 import { parsePredecessorText } from '../lib/predecessorText';
-import { validateDuration, validateName, validateProgress } from '../lib/taskFieldValidation';
+import {
+  MAX_DURATION,
+  validateDuration,
+  validateName,
+  validateProgress,
+} from '../lib/taskFieldValidation';
 import { newId } from '../lib/id';
 
 export interface WbsEditingApi {
   /** 提交编辑值；返回错误信息（红框），成功返回 null 并关闭编辑器 */
   commit(cell: EditingCell, raw: string): string | null;
 }
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function findTask(taskId: string) {
   const state = useProjectStore.getState();
@@ -59,7 +69,7 @@ function commitType(cell: EditingCell, raw: string): string | null {
   context.state.updateProject((draft) => {
     const task = draft.tasks.find((t) => t.id === cell.taskId);
     if (!task) return;
-    task.type = raw as TaskType;
+    task.type = raw;
     if (raw === 'milestone') {
       // 里程碑强制工期 0（主文档 2.3.3）
       task.duration = 0;
@@ -68,6 +78,56 @@ function commitType(cell: EditingCell, raw: string): string | null {
       task.duration = 1;
     }
   }, '修改任务类型');
+  return null;
+}
+
+/** 开始列编辑（需求变更 1 / D-67）：写 SNET；已有 SNET/MSO 只更新日期 */
+function commitStart(cell: EditingCell, raw: string): string | null {
+  const date = raw.trim() as ISODate;
+  if (!ISO_DATE_PATTERN.test(date)) return '请选择开始日期';
+  const context = findTask(cell.taskId);
+  if (!context) return '任务不存在';
+  if (context.scheduled.isSummary) return '摘要任务的开始日期由子任务汇总，不可编辑';
+  context.state.updateProject((draft) => {
+    const task = draft.tasks.find((t) => t.id === cell.taskId);
+    if (!task) return;
+    if (task.constraint.type === 'SNET' || task.constraint.type === 'MSO') {
+      task.constraint = { ...task.constraint, date };
+    } else {
+      task.constraint = { type: 'SNET', date };
+    }
+  }, '编辑开始日期');
+  // 依赖顶回提醒：重算后该任务出现 CONSTRAINT_CONFLICT 警告 = 输入被依赖顶回（不许静默）
+  const scheduled = useProjectStore.getState().schedule?.byId[cell.taskId];
+  if (scheduled?.warnings.some((warning) => warning.code === 'CONSTRAINT_CONFLICT')) {
+    useUiStore.getState().showNotice(`开始日期被前置依赖约束为 ${scheduled.start}`);
+  }
+  return null;
+}
+
+/** 完成列编辑（需求变更 1 / D-67）：保持当前开始不变，按工作日数反算工期 */
+function commitFinish(cell: EditingCell, raw: string): string | null {
+  const date = raw.trim() as ISODate;
+  if (!ISO_DATE_PATTERN.test(date)) return '请选择完成日期';
+  const context = findTask(cell.taskId);
+  if (!context) return '任务不存在';
+  if (context.scheduled.isSummary) return '摘要任务的完成日期由子任务汇总，不可编辑';
+  if (context.task.type === 'milestone') return '里程碑的完成日期跟随开始日期，不可单独编辑';
+  const duration = countWorkingDaysInclusive(
+    parseDateOnly(context.scheduled.start),
+    parseDateOnly(date),
+    context.project.calendar,
+  );
+  if (duration < 1) {
+    return '完成日期不能早于开始日期（工期至少 1 个工作日）';
+  }
+  if (duration > MAX_DURATION) {
+    return `工期不能超过 ${MAX_DURATION} 个工作日`;
+  }
+  context.state.updateProject((draft) => {
+    const task = draft.tasks.find((t) => t.id === cell.taskId);
+    if (task) task.duration = duration;
+  }, '编辑完成日期');
   return null;
 }
 
@@ -82,6 +142,12 @@ export function useWbsEditing(): WbsEditingApi {
       }
       if (field === 'type') {
         return finish(commitType(cell, raw), endEdit);
+      }
+      if (field === 'start') {
+        return finish(commitStart(cell, raw), endEdit);
+      }
+      if (field === 'finish') {
+        return finish(commitFinish(cell, raw), endEdit);
       }
       const context = findTask(cell.taskId);
       if (!context) return '任务不存在';

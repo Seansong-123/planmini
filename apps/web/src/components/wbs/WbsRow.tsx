@@ -61,10 +61,14 @@ interface WbsRowProps {
 }
 
 export function canEditCell(field: WbsColumnField, task: ScheduledTask): boolean {
-  if (field === 'wbs' || field === 'start' || field === 'finish' || field === 'critical') {
+  if (field === 'wbs' || field === 'critical') {
     return false;
   }
+  // 摘要行两列日期只读（ADR-006：摘要数值全部由子任务汇总）
   if (task.isSummary) return field === 'name';
+  // 里程碑开始可编辑（写 SNET，与甘特拖动语义一致，2.4.3）；完成跟随开始只读
+  if (field === 'start') return true;
+  if (field === 'finish') return task.type !== 'milestone';
   return (LEAF_EDITABLE as string[]).includes(field);
 }
 

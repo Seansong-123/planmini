@@ -201,7 +201,7 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
     await setup({ tasks: [{ id: 'a', name: '任务', duration: 1 }] });
     const headers = screen.getAllByTestId('wbs-header-cell');
     const criticalHeader = headers[headers.length - 2]; // 备注前一位 = 关键列
-    expect(criticalHeader.getAttribute('title')).toBe('★ = 手动重点关注');
+    expect(criticalHeader?.getAttribute('title')).toBe('★ = 手动重点关注');
   });
 
   it('负责人/进度/备注列渲染持久化字段', async () => {

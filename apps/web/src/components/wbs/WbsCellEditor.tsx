@@ -1,7 +1,7 @@
 /**
- * 行内单元格编辑器（主文档 2.3.2）。
+ * 行内单元格编辑器（主文档 2.3.2 + 需求变更 1 / D-67）。
  * 双击进入；Enter/blur 提交（非法值红框不写入，blur 时放弃）；Esc 取消。
- * 任务类型用下拉；其余为单行输入框。
+ * 任务类型用下拉；开始/完成用日期输入框（type=date）；其余为单行输入框。
  */
 import { useEffect, useRef, useState } from 'react';
 import type { EditableField } from '../../store/uiStore';
@@ -15,6 +15,8 @@ interface WbsCellEditorProps {
 }
 
 const INPUT_CLASS = 'h-6 w-full rounded border px-1 text-sm leading-none outline-none';
+
+const DATE_FIELDS: ReadonlySet<string> = new Set(['start', 'finish']);
 
 export function WbsCellEditor({ field, initialValue, commit, onCancel }: WbsCellEditorProps) {
   const [value, setValue] = useState(initialValue);
@@ -73,6 +75,7 @@ export function WbsCellEditor({ field, initialValue, commit, onCancel }: WbsCell
       <input
         ref={inputRef}
         data-testid={`wbs-editor-${field}`}
+        type={DATE_FIELDS.has(field) ? 'date' : 'text'}
         className={`${INPUT_CLASS} ${error ? 'border-red-500 bg-red-50' : 'border-blue-400'}`}
         value={value}
         title={error ?? undefined}

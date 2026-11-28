@@ -209,7 +209,7 @@ describe('TaskDetailDrawer 摘要与警告（M5-1）', () => {
 });
 
 describe('WBS 行双击打开详情（M5-1）', () => {
-  it('双击只读单元格（开始日期）打开抽屉；名称双击仍进行内编辑不冲突', async () => {
+  it('双击只读单元格（WBS 列）打开抽屉；名称双击仍进行内编辑不冲突', async () => {
     await seedAndLoad(SPEC);
     render(
       <>
@@ -217,7 +217,8 @@ describe('WBS 行双击打开详情（M5-1）', () => {
         <TaskDetailDrawer />
       </>,
     );
-    const cell = await screen.findByTestId('wbs-cell-start-1.1');
+    // 开始/完成列已开放行内编辑（需求变更 1 / D-67），详情入口改用仍只读的 WBS 列
+    const cell = await screen.findByTestId('wbs-cell-wbs-1.1');
     fireEvent.doubleClick(cell);
     await waitFor(() => {
       expect(useUiStore.getState().detailTaskId).toBe('t1');

@@ -47,8 +47,13 @@ describe('Task.flagged 字段兼容（D-68）', () => {
     ];
     const deps = [makeDep({ id: 'd1', predecessorId: 'a', successorId: 'b' })];
     const off = schedule(makeProject(tasks, deps));
-    const on = schedule(makeProject(tasks.map((t) => ({ ...t, flagged: true })), deps));
-    const pick = (r: (typeof on)) => ({
+    const on = schedule(
+      makeProject(
+        tasks.map((t) => ({ ...t, flagged: true })),
+        deps,
+      ),
+    );
+    const pick = (r: typeof on) => ({
       ok: r.ok,
       projectFinish: r.projectFinish,
       criticalPath: r.criticalPath,

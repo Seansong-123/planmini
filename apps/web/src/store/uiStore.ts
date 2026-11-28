@@ -11,9 +11,17 @@ import {
 } from '../components/layout/layoutConstants';
 import type { GanttZoom } from '../lib/ganttZoom';
 
-/** 行内可编辑字段（与 wbsColumns 的 editable 标记配合） */
+/** 行内可编辑字段（与 wbsColumns 的 editable 标记配合；start/finish 为需求变更 1 / D-67 新增） */
 export type EditableField =
-  'name' | 'type' | 'duration' | 'owner' | 'progress' | 'notes' | 'predecessors';
+  | 'name'
+  | 'type'
+  | 'duration'
+  | 'start'
+  | 'finish'
+  | 'owner'
+  | 'progress'
+  | 'notes'
+  | 'predecessors';
 
 export interface EditingCell {
   taskId: string;

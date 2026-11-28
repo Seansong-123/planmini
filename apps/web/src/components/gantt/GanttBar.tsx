@@ -56,7 +56,15 @@ interface GanttBarProps {
 type BarPointerHandler = NonNullable<GanttBarProps['onBarPointerDown']>;
 
 /** flagged 手动重点关注星标（D-68）：叠加在条/菱形上，装饰层不截获指针 */
-function FlagStar({ taskId, left, top }: { taskId: string; left: number; top: number }): JSX.Element {
+function FlagStar({
+  taskId,
+  left,
+  top,
+}: {
+  taskId: string;
+  left: number;
+  top: number;
+}): JSX.Element {
   return (
     <span
       data-testid={`gantt-flag-${taskId}`}

@@ -298,9 +298,7 @@ describe('复制与粘贴', () => {
   });
 
   it('复制粘贴保留 flagged 手动标记（需求变更 2 / D-68）', () => {
-    const flaggedTasks: Task[] = tasks.map((t) =>
-      t.id === 'a' ? { ...t, flagged: true } : t,
-    );
+    const flaggedTasks: Task[] = tasks.map((t) => (t.id === 'a' ? { ...t, flagged: true } : t));
     const clipboard = copySubtree(flaggedTasks, 'a')!;
     expect(clipboard.find((t) => t.id === 'a')?.flagged).toBe(true);
     const result = pasteSubtree(flaggedTasks, deps, clipboard, 'b', () => `id${Math.random()}`);
@@ -308,7 +306,9 @@ describe('复制与粘贴', () => {
     const pastedRoot = result.tasks.find((t) => t.id === result.pastedRootId);
     expect(pastedRoot?.flagged).toBe(true);
     // 未标记的任务粘贴后仍无 flagged
-    const pastedChild = result.tasks.find((t) => t.id !== result.pastedRootId && t.parentId !== null && t.flagged !== undefined);
+    const pastedChild = result.tasks.find(
+      (t) => t.id !== result.pastedRootId && t.parentId !== null && t.flagged !== undefined,
+    );
     expect(pastedChild).toBeUndefined();
   });
 });
