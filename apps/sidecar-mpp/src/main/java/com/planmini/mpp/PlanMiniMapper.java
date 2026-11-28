@@ -530,17 +530,16 @@ final class PlanMiniMapper {
     }
 
     private StringBuilder buildReportJson(ProjectFile file, String mpxjVersion) {
-        int leafTasks = 0;
+        int taskCount = 0;
         int milestones = 0;
         int dependencyCount = 0;
         for (Task task : file.getTasks()) {
             if (task == null || task.getNull()) {
                 continue;
             }
+            taskCount++;
             if (task.getMilestone()) {
                 milestones++;
-            } else {
-                leafTasks++;
             }
             if (task.getPredecessors() != null) {
                 dependencyCount += task.getPredecessors().size();
@@ -561,7 +560,7 @@ final class PlanMiniMapper {
         return new StringBuilder(new Json.Obj()
                 .str("sourceFormat", "mpp")
                 .str("mpxjVersion", mpxjVersion)
-                .num("taskCount", leafTasks)
+                .num("taskCount", taskCount)
                 .num("milestoneCount", milestones)
                 .num("dependencyCount", dependencyCount)
                 .raw("warnings", warningsJson)

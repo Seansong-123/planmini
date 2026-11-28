@@ -22,8 +22,8 @@ import java.time.LocalTime;
  *
  * 结构（断言基线）：
  * - 3 级任务树：阶段一（L1）→ 需求调研/需求评审（L2）；阶段二（L1）→ 设计（L2）→ 前端开发/后端开发（L3）
- * - 依赖：需求调研 --FS lag1--> 需求评审；设计 --SS lag2--> 前端开发；前端开发 --FS--> 后端开发；
- *         需求评审 --FS--> 方案确认
+ * - 依赖（全部叶子对叶子）：需求调研 --FS lag1--> 需求评审；需求调研 --SS lag2--> 前端开发；
+ *         前端开发 --FS--> 后端开发；需求评审 --FS--> 方案确认
  * - 1 个里程碑：方案确认
  * - 约束：需求调研 MSO 2026-01-05；前端开发 SNET 2026-02-02
  * - 进度：需求调研 50%
@@ -72,7 +72,8 @@ public final class MakeFixture {
         frontend.setDuration(Duration.getInstance(3, TimeUnit.DAYS));
         frontend.setConstraintType(ConstraintType.START_NO_EARLIER_THAN);
         frontend.setConstraintDate(at(2026, 2, 2));
-        frontend.addPredecessor(relation(design, frontend, RelationType.START_START, 2));
+        // SS lag 依赖连叶子任务（需求调研 → 前端开发）；设计是摘要任务，依赖会被正确跳过
+        frontend.addPredecessor(relation(research, frontend, RelationType.START_START, 2));
 
         Task backend = file.getTasks().add();
         backend.setName("后端开发");

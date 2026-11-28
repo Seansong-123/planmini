@@ -31,11 +31,33 @@ public final class MppSidecar {
     public static void main(String[] args) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 0);
         server.setExecutor(Executors.newFixedThreadPool(4));
-        server.createContext("/health", exchange -> guard(exchange, MppSidecar::handleHealth));
-        server.createContext("/convert", exchange -> guard(exchange, MppSidecar::handleConvert));
+        server.createContext("/health", exchange -> {
+            if ("OPTIONS".equals(exchange.getRequestMethod())) {
+                respondOptions(exchange);
+                return;
+            }
+            guard(exchange, MppSidecar::handleHealth);
+        });
+        server.createContext("/convert", exchange -> {
+            if ("OPTIONS".equals(exchange.getRequestMethod())) {
+                respondOptions(exchange);
+                return;
+            }
+            guard(exchange, MppSidecar::handleConvert);
+        });
         server.start();
         System.out.println("[mpp-sidecar] 监听 http://127.0.0.1:" + PORT
                 + "（仅本机回环，无写盘）MPXJ=" + mpxjVersion());
+    }
+
+    /** CORS 预检（网页版 POST application/octet-stream 非简单请求，必须放行 OPTIONS） */
+    private static void respondOptions(HttpExchange exchange) throws IOException {
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+        exchange.getResponseHeaders().set("Access-Control-Max-Age", "86400");
+        exchange.sendResponseHeaders(204, -1);
+        exchange.close();
     }
 
     private interface Handler {
