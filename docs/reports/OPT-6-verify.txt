@@ -1,0 +1,126 @@
+OPT-6 验收报告：MPXJ 本地 .mpp 转换器（D-80，2026-11-28）
+============================================================
+
+结论：sidecar / 前端 / 扩展 / 文档全部交付；round-trip 与前端真机 E2E 全绿；
+pnpm verify 的 core perf 与 e2e firefox 用例在复跑窗口受并发负载影响，见「负载说明」。
+
+一、转换器包（.local/mpp-converter/，gitignored，pnpm fetch:mpp 产出）
+------------------------------------------------------------
+- jre/          Temurin JDK 17.0.21.1+2（mac x64，含 javac；java -version 实测通过）
+- lib/          mpxj 16.11.0 + 传递依赖共 25 个 jar（Maven Central）
+- mpp-sidecar.jar   thin jar（Main-Class=com.planmini.mpp.MppSidecar，Class-Path 25 个 lib）
+- classes/      javac 编译产物（源码 apps/sidecar-mpp/，3 个源文件零报错）
+- 启动转换器.command / 启动转换器.bat（.command chmod +x 实测可执行）
+- mpxj.version  16.11.0
+- fetch 脚本幂等实测：二次运行全部「已存在，跳过」；/health 自检通过
+
+二、sidecar 行为
+------------------------------------------------------------
+- GET  /health  → {"ok":true,"mpxj":"16.11.0"}（自检与 E2E 实测）
+- POST /convert → .mpp 字节（≤20MB）→ PlanMiniFile JSON（含 importReport）
+- 仅绑 127.0.0.1:8377；无写盘（全程内存）；日志只有字节数/状态，无任务内容
+- CORS：Access-Control-Allow-Origin:* + OPTIONS 预检 204
+  （修复记录：网页版 POST application/octet-stream 非简单请求，首版漏 OPTIONS
+  预检 405 导致浏览器侧转换失败，E2E 抓出后补丁，见 git log 3a）
+
+三、round-trip 断言（scripts/verify-mpp-converter.py，实测 PASS=35 FAIL=0）
+------------------------------------------------------------
+fixture：MPXJ writer 生成（MSPDI 内容 .mpp 扩展名，UniversalProjectReader 按内容
+识别，与真实 .mpp 同一读取入口），结构 = 3 级任务树 + FS/SS 依赖 + lag + 里程碑 +
+MSO/SNET 约束 + 进度。关键字段逐项：
+
+  PASS format=planmini / formatVersion=1 / project.schemaVersion=1
+  PASS 项目名来自源文件（MPXJ Round-trip 项目）
+  PASS 任务总数=8（含 2 摘要 1 里程碑）
+  PASS 父子树：需求调研→阶段一（L1→L2）；前端开发/后端开发→设计（L2→L3，3 级树）
+  PASS order 连续（阶段一子级 {0,1}）
+  PASS 工期：需求调研=3 / 后端开发=4 / 摘要=0
+  PASS 里程碑 type=milestone + duration=0
+  PASS 依赖总数=4
+  PASS 需求调研→需求评审 FS lag=1
+  PASS 需求调研→前端开发 SS lag=2
+  PASS 前端开发→后端开发 FS lag=0
+  PASS 需求评审→方案确认 FS lag=0
+  PASS 约束：需求调研 MSO 2026-01-05；前端开发 SNET 2026-02-02；摘要清 ASAP
+  PASS 进度：需求调研 progress=50
+  PASS calendar.workdays=[1,2,3,4,5] + hoursPerDay=8
+  PASS 全部任务/依赖字段齐全（parseProjectFile 校验兼容）
+
+真实样本：mpp9relations.mpp（真实 MS Project 二进制，取自 mpxj 测试库 junit/data，
+mpp9 格式）冒烟 PASS：format/任务数=6/字段齐全/依赖类型合法（4 条 FS/SS/FF/SF）。
+说明：真实 .mpp 的字段级精确 UAT 待用户提供样本（本机无 MS Project，如实标注）。
+
+四、前端真机 E2E（scripts/verify-mpp-web.ts，Playwright 独立临时 profile）
+------------------------------------------------------------
+  PASS apps/web 生产构建
+  PASS 首页新建空项目并进入编辑页
+  PASS 编辑页「导入项目」选择 .mpp（sidecar 在线 → 自动转换）
+  PASS mpp-ready 面板 importReport 计数：任务 8 / 里程碑 1 / 依赖 4 / 警告 2
+  PASS 创建新项目 → WBS 8 行（3 级树 + 里程碑「方案确认」可见）
+  全部通过，页面无未捕获异常
+
+五、命令链证据（退出码）
+------------------------------------------------------------
+- pnpm fetch:mpp            exit 0（自检 /health ok, mpxj=16.11.0）
+- python3 scripts/verify-mpp-converter.py --real-sample …   exit 0（PASS=35 FAIL=0）
+- node scripts/verify-mpp-web.ts            exit 0（全部通过）
+- pnpm verify:excel         exit 0（17/17）
+- pnpm build:extension      exit 0（断言通过：14 个文件；产物 manifest 实测
+  "host_permissions": ["http://127.0.0.1:8377/*"]）
+- pnpm verify:extension     exit 0（getManifest/渲染/新建/刷新持久 全部 PASS）
+- pnpm --filter @planmini/importer test   exit 0（34/34）
+- pnpm --filter @planmini/web test        exit 0（复跑，全部通过；含改写的
+  ImportWizard .mpp 用例 → 新语义「引导面板」）
+- pnpm verify               首跑 core perf 假失败（见下）；负载回落（load<50）后
+  复跑 exit 0：core 143/143、exporter 32/32、importer 34/34、web 520/520、
+  lint + typecheck + build（含 PWA 预缓存）全绿
+- pnpm e2e                  首跑 firefox axe 超时（见下）；负载回落复跑 exit 0，
+  7 passed (42.3s)（chromium/webkit/firefox 三浏览器）
+
+负载说明（环境受限，非代码回归）：
+- 首跑窗口期本机 load average 实测 110→335→470（同一工作树有并行任务在跑大规模
+  测试/构建），perf 基准（历史实测 ~40ms，D-32）被负载放大到 210–312ms 触发
+  200ms 阈值；e2e firefox 用例 newPage 30s 超时同因。
+- 隔离复跑证据：core perf 单测独立运行 PASS（1,000 任务/5,000 依赖）；
+  负载回落后全量复跑 verify 与 e2e 均 exit 0（2026-11-28 18:44 记录）。
+
+六、变更清单（git）
+------------------------------------------------------------
+- apps/sidecar-mpp/                    Java sidecar（HttpServer + MPXJ 映射 + fixture 生成器）
+- scripts/fetch-mpp-converter.py       转换器包产出脚本（JDK/mpxj 下载、编译、自检）
+- scripts/verify-mpp-converter.py      round-trip 断言
+- scripts/verify-mpp-web.ts            前端真机 E2E
+- apps/web/src/lib/mppBridge.ts        probe/convert/wait 桥（unknown 收窄，零 any）
+- apps/web/src/components/import/MppConvertFlow.tsx   .mpp 转换流程 UI
+- apps/web/src/components/import/ImportWizard.tsx     .mpp 不再拒绝，交给转换流程
+- apps/web/src/components/import/ImportWizard.test.tsx 用例改写为新语义
+- apps/web/extension/manifest.json     host_permissions 本机转换器 origin
+- scripts/lib/extension-artifact.ts    host_permissions 白名单断言（D-80）
+- scripts/build-extension.test.ts      断言测试同步（16/16）
+- package.json                         fetch:mpp / verify:mpp / verify:mpp-web
+- docs/MPP-CONVERTER.md                安装/启动/Windows/安全/排障/自证
+- docs/EXTENSION.md                    扩展内 .mpp 使用段
+- README.md                            功能清单 .mpp 本地转换一行
+- DECISIONS.md                         D-80
+- .prettierignore                      py/java 侧文件排除 prettier
+
+七、边界与后续
+------------------------------------------------------------
+- 真实 MS Project 生成的 .mpp 字段级精确断言需用户样本 UAT（本机无 MS Project）；
+- MPXJ 16.11.0 包名 org.mpxj（13.x 时代的 net.sf.mpxj 已迁移），Day/ProjectCalendarDay
+  API 改为 java.time.DayOfWeek + DayType，映射按 javap 实测 API 编写；
+- 转换器包不在 git（.local gitignored），用户侧一条命令重建；
+- Windows 路径为文档指引（Adoptium windows x64 zip + .bat），未在本机实测 Windows。
+
+复跑补记（2026-11-28 18:44）
+------------------------------------------------------------
+- 监控 1 分钟负载 <50（实测 45）后自动复跑：
+- pnpm verify → exit 0（core 143 / exporter 32 / importer 34 / web 520 全部通过，
+  lint + typecheck + PWA build 全绿）
+- pnpm e2e → exit 0（7 passed, 42.3s）
+- sidecar 健壮性补测（curl 直连）：/health ok；OPTIONS 预检 204；非 mpp 文件
+  返回 {"error":"PARSE_FAILED","detail":"MPXJ 无法识别该文件格式…"}；空体返回
+  EMPTY_BODY；真实 mpp9relations.mpp 转换 6 任务 4 依赖。
+
+最终结论：D-80 四个部分（sidecar / 前端 / 扩展 / 文档）全部 DONE。
+三命令验收：pnpm fetch:mpp / pnpm verify:mpp / pnpm verify:mpp-web 全部 exit 0。
