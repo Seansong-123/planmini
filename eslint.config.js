@@ -3,7 +3,15 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**', 'pnpm-lock.yaml'],
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      // Playwright 产物（gitignored）：失败的 e2e 会留下 trace 资源，eslint 不得扫描
+      '**/playwright-report/**',
+      '**/test-results/**',
+      'pnpm-lock.yaml',
+    ],
   },
   js.configs.recommended,
   {
