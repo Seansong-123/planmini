@@ -15,6 +15,8 @@ import marketingJson from './营销活动策划.json';
 import websiteJson from './网站改版.json';
 import { parseTemplateData, type ProjectTemplateData } from './templateSchema';
 
+export type { ProjectTemplateData } from './templateSchema';
+
 export interface ProjectTemplate {
   /** 稳定标识（用于单选与 data-testid） */
   id: string;

@@ -1,0 +1,49 @@
+OPT-3 验证报告：内置经典项目模板快速创建（D-75，2026-11-28）
+================================================================
+
+变更范围
+- 新增 apps/web/src/templates/：4 套 JSON 模板 + templateSchema 守卫 + index.ts
+  （PROJECT_TEMPLATES 注册表 + buildProjectFromTemplate）+ 21 个模板测试
+- apps/web/src/store/projectStore.ts：createProject 增 template 入参（复用
+  projectFile.reassignProjectIds 重分配 id + 重建父/依赖引用，importProject 落库）
+- apps/web/src/components/project/CreateProjectDialog.tsx：表单顶部「从模板开始」
+  单选区（空白项目默认 + 4 张模板卡片），选中模板名称预填「{模板名}副本」
+- apps/web/tsconfig.json：resolveJsonModule（JSON 模板静态 import 所需）
+- docs/TEMPLATES.md（新增）、docs/USER-GUIDE.md 第 2 节、DECISIONS.md D-75
+- README.md 本单未碰（主会话统一收口）
+
+验证命令与退出码
+- pnpm verify          exit 0（lint + typecheck + test + build）
+- pnpm verify:excel    exit 0
+- pnpm e2e             exit 0（chromium/firefox/webkit 7 passed / 2 skipped）
+
+测试规模（verify 内）
+- packages/core      143 passed（双时区各一遍）
+- packages/exporter   32 passed
+- packages/importer   34 passed
+- apps/web           440 passed（46 个文件；模板功能新增 28：守卫 12 +
+  模板清单/构建 9 + store 3 + 对话框 4）
+
+perf 断言（schedule.perf，阈值 best-of-3 < 200ms，双时区均通过）
+- TZ=Asia/Shanghai：best=93.7ms all=[232.2, 93.7, 163.4]ms
+- TZ=America/Los_Angeles：best=162.8ms all=[171.9, 187.2, 162.8]ms
+- 无假失败，未触发隔离单跑取证
+
+关键场景结果
+1. 模板守卫：4 套模板全部通过 templateSchema（ASAP-only、progress=0、无
+   flagged/collapsed、依赖仅连叶子、父链无环、order 连续）；非法数据（坏引用/
+   摘要依赖/非 ASAP/带 flagged/父链环/order 断档/自环）均抛 TemplateSchemaError
+2. 模板清单：taskCount 与 data.tasks.length 一致（16/13/15/20），每套 ≥1 里程碑、
+   FS/SS 混合、两级 WBS、负责人为角色名
+3. 对话框预填：默认勾选空白项目；点击模板卡片名称自动填「{模板名}副本」且可改；
+   切回空白项目不覆盖用户已填名称
+4. 创建后重排：createProject(template) 后 schedule.ok=true，无前置首任务开始 =
+   传入 startDate（2026-03-02），里程碑收口 = projectFinish
+5. 进度归零/依赖重建：新项目全部任务 progress=0、constraint=ASAP、无 flagged；
+   任务/父引用/依赖 id 全新（占位 id 零残留），依赖数与模板一致
+6. 空白路径回归：不传 template 创建空白项目行为不变（既有测试全绿）
+
+git 新增提交（req-9/D-75）
+- 51a9d4a feat(web): built-in project templates with schema guard (req-9/D-75)
+- a9cb1db feat(web): create project from built-in template in store and dialog (req-9/D-75)
+- （本报告与 docs 同提交：docs(web): templates guide and user guide section 2 + D-75）
