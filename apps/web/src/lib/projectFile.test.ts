@@ -72,6 +72,21 @@ describe('projectFile', () => {
     expect(parsed.calendar.holidays).toEqual(['2026-01-01']);
   });
 
+  it('flagged 字段往返保留；旧 JSON 无该字段时导入后视为 false（需求变更 2 / D-68）', () => {
+    const project = makeProject();
+    project.tasks[0]!.flagged = true;
+    const parsed = parseProjectFile(serializeProjectFile(project));
+    expect(parsed.tasks[0]?.flagged).toBe(true);
+    expect(parsed.tasks[1]?.flagged).toBeUndefined();
+    // 直接构造旧格式 JSON（无 flagged 字段）→ 导入成功不报错
+    const legacy = JSON.parse(serializeProjectFile(makeProject())) as {
+      project: { tasks: Record<string, unknown>[] };
+    };
+    for (const task of legacy.project.tasks) delete task['flagged'];
+    const reparsed = parseProjectFile(JSON.stringify(legacy));
+    expect(reparsed.tasks.every((t) => t.flagged === undefined)).toBe(true);
+  });
+
   it('parse 拒绝非 JSON 文件', () => {
     expect(() => parseProjectFile('not json{')).toThrowError(ProjectFileError);
     try {

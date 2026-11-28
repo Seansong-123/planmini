@@ -117,6 +117,8 @@ function checkTask(value: unknown): Task {
     progress: assertNumber(value['progress'], 'task.progress'),
     owner: assertString(value['owner'] ?? '', 'task.owner'),
     notes: assertString(value['notes'] ?? '', 'task.notes'),
+    // flagged 为可选字段（D-68）：存在才透传，旧 JSON 无该字段视为 false
+    ...(value['flagged'] === true ? { flagged: true } : {}),
   };
 }
 
