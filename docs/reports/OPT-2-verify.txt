@@ -1,0 +1,106 @@
+OPT-2 验收报告（2026-11-28）
+需求 A：导出甘特图轴范围并入今天 + 标题用项目真实起止（D-73）
+需求 B：免终端日常启动/停止脚本 + README 日常使用小节（D-74）
+==============================================================
+
+一、结论
+--------
+需求 A：DONE。测试先行（红→绿），ganttSvg.test.ts 12 → 16 例（新增 4，更新 2）。
+需求 B：DONE。两个 .command 脚本实测全链路通过（启动/幂等重启/停止/空停）。
+质量门禁：pnpm verify / verify:excel / e2e 三命令退出码全 0。
+perf 断言在机器高负载时出现 3 次假失败，按预案隔离复跑通过，两组数字见第四节；
+断言未删改，最终第 4 次完整 verify 在负载回落后全绿。
+
+二、变更文件
+------------
+需求 A（commit 4578a00）：
+- apps/web/src/lib/ganttSvg.ts
+  · ganttExportRange(project, schedule, today)：min(最早开始, today)-1 → max(最晚完成, today)+1；
+  · GanttSvgExportOptions 新增可选 today?: ISODate（缺省系统日期，buildGanttSvg 注入测试）；
+  · renderToday 改参数注入 today（复用原红虚线 + 「今天」标注实现，范围外仍返回空串兜底）；
+  · SVG 标题日期改用 schedule.projectStart → schedule.projectFinish；data-range 保留轴范围。
+- apps/web/src/lib/ganttSvg.test.ts：新增 4 例（见三）；2 例旧断言更新：
+  · 「非工作日阴影与两级表头…今日线在范围外不画」→ 更名为「今日线随轴并入今天必画」
+    （旧口径依赖 today 在范围外的行为，新需求下该分支经 buildGanttSvg 不可达）；
+  · 「today 在范围内时渲染今日线（项目开始日期设为今天）」→ 改为 options.today 注入
+    （旧写法依赖系统真实日期，非确定性）。
+- docs/USER-GUIDE.md 8.1：补「导出图始终包含今日线（轴范围自动并入今天）；标题日期为
+  项目实际起止」，「今日线（若在范围内）」同步改为「今日线」。
+- DECISIONS.md：D-73。
+
+需求 B（commit df624d9）：
+- 启动PlanMini.command（新增，chmod 755，LF，#!/bin/bash，set -e + ERR trap，全程中文回显）：
+  cd 自身目录 → node≥20 / pnpm 检查（缺失给中文提示与安装命令退出）→ node_modules 缺失
+  自动 pnpm install → apps/web/dist 缺失自动 pnpm build → 4173 已有 200 响应则直接开浏览器
+  → 否则 nohup vite preview --port 4173 --strictPort（日志 .local/preview.log，.local 已在
+  .gitignore 第 14 行，无需改动）→ 轮询最多 30s → open http://localhost:4173。
+- 停止PlanMini.command（新增，chmod 755，LF）：仅 lsof -ti:4173 | xargs kill；
+  无进程提示「未在运行」，不动其他端口。
+- README.md：新增「日常使用（免终端）」小节（双击路径、首次自动 install/build、停止脚本、
+  PWA 安装到桌面离线使用引导：Chrome/Edge 地址栏右侧安装图标或菜单 → 安装应用）。
+- DECISIONS.md：D-74。
+均为新增文件/文档，不改既有代码。
+
+三、需求 A 新增测试（4 例，先红后绿）
+------------------------------------
+1. today 晚于项目 → ganttExportRange rangeEnd=2026-11-29、今日线元素存在（红虚线
+   stroke-dasharray="4 3" + 「今天」标注）、data-range=2026-01-04..2026-11-29；
+2. today 早于项目（项目 2026-03-02 才开始）→ rangeStart=2026-01-27（左端扩展）、
+   rangeEnd=2026-03-03 不受 today 影响、今日线画在左侧空白区；
+3. today 在周期内（2026-01-15）→ 范围与 D-72 口径一致（2026-01-04..2026-01-27，不扩展）；
+4. 标题日期 = 项目真实起止「2026-01-05 → 2026-01-26」（formatGanttRange(projectStart,
+   projectFinish)），data-range 仍为含今天的轴范围。
+结果：16/16 通过。用户案例（官网改版 2026-01-04~03-11、today 2026-11-28）场景由
+第 1/4 例等价覆盖：导出图含今日线，标题仍为项目起止。
+
+四、质量门禁与 perf 假失败处置（机器 4 核，当日有并行任务压负载）
+----------------------------------------------------------------
+pnpm verify：
+- 第 1 跑：load 277，core perf（Asia/Shanghai 段）假失败 best=411.55ms > 200ms；其余通过。
+- 第 2 跑：load 222，Asia 段过（best=189.6ms all=[189.6,254.1,197.1]），
+  LA 段假失败 best=242.97ms；其余通过。
+- 第 3 跑：load 73，Asia 段过（best=66.7ms），LA 段假失败 best=335.15ms；其余通过。
+- 隔离单跑 packages/core/src/schedule.perf.test.ts（按预案）：
+  · TZ=Asia/Shanghai：PASS，best=144.6ms all=[208.4, 144.6, 225.2]；
+  · TZ=America/Los_Angeles：PASS，best=66.9ms all=[66.9, 77.7, 78.8]。
+- 第 4 跑（等待负载降至 24 后）：EXIT 0 全绿——
+  core 143×2（perf best=140.8ms all=[199.5,140.8,355.3] / best=161.7ms
+  all=[171.7,161.7,313.6]）、exporter 32、importer 34、web 412、
+  lint + typecheck + build 通过。断言零改动。
+pnpm verify:excel：EXIT 0（标准模式 + 摘要样式变体 + dateAsText 全断言通过）。
+pnpm e2e：EXIT 0，7 passed（1.4m）+ 2 skipped（main-flow 按 14.9 仅 Chromium 执行，
+  test.skip 注释既有设计）；覆盖 chromium/webkit/firefox 三项目。
+确认：perf 假失败与本需求无关——改动仅 apps/web/src/lib/ganttSvg.{ts,test.ts}，
+packages/core 零改动；GanttChart UI 不 import ganttSvg（仅 ganttImageExport 引用）。
+
+五、需求 B 实测证据（pnpm build 后执行）
+----------------------------------------
+1. bash 启动PlanMini.command：
+   [环境] Node.js v23.11.1 OK / pnpm 9.15.4 OK / [依赖] 已安装跳过 / [构建] 已有产物跳过
+   → 后台启动 → 「PlanMini 已启动：http://localhost:4173」；
+2. curl -w %{http_code} → 200；页面 <title>PlanMini 项目管理</title>（含 PlanMini 标题）；
+   lsof -ti:4173 → 8113/66627 两进程；.local/preview.log 出现 vite preview 监听日志；
+3. 复跑启动脚本 → 幂等：「服务已在运行，直接打开浏览器」，不重复起进程；
+4. bash 停止PlanMini.command → 「已停止 PlanMini 服务（端口 4173）」；
+   curl → exit 7（连接拒绝）；lsof -ti:4173 → 空（退出码 1，端口已释放）；
+5. 空停复跑 → 「PlanMini 服务未在运行（端口 4173 无进程）」。
+注意：测试经 bash 直跑（不弹终端窗口）；真实双击会由 Finder 调 Terminal 执行并
+open 浏览器，行为路径同一脚本。
+
+六、git log 新增（user zcode / zcode@local）
+--------------------------------------------
+df624d9 feat: double-click launch/stop scripts for daily use (req-8/D-74)
+4578a00 feat(web): gantt export axis includes today, always draw today line (req-7/D-73)
+（本报告另提交 docs(reports) commit）
+
+七、风险与下一步
+----------------
+1. 工作区存在并行开发线（非本任务）：13:34 提交 6ac419a（WBS 关键列恒显判定）；
+   13:44 起新增未提交变更 apps/web/tsconfig.json（+resolveJsonModule）与
+   apps/web/src/templates/（3 个模板 JSON）。本任务未触碰、未提交上述内容；
+   第 4 跑 verify 时该并行变更已在场仍全绿，但并行线合入后建议复跑门禁。
+2. .command 脚本依赖 Finder 环境 PATH 可见 node/pnpm；若用户终端配置特殊（如 nvm
+   懒加载），双击场景下 PATH 由 Terminal shell profile 提供，正常可用；万一报缺，
+   按脚本内提示安装即可。
+3. 需求 A 的 today 注入仅用于测试确定性；生产路径缺省系统日期，行为不变。
+4. UI 甘特视口（前 7 后 30 + 跳转今天）按主文档 6.2 保持不动，本需求仅改导出。
