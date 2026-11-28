@@ -26,3 +26,4 @@ release
 # MV3 浏览器扩展产物（D-77）：可随时由 pnpm build:extension 重建
 dist-extension
 dist-extension.zip
+.local/
