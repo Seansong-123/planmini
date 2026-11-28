@@ -114,11 +114,13 @@ async function chooseFile(file: File): Promise<void> {
 }
 
 describe('ImportWizard 第 1 步：选择文件', () => {
-  it('选择 .mpp 立即提示另存为 XML/Excel，不尝试解析', async () => {
+  it('选择 .mpp 进入本地转换流程：sidecar 未运行时显示引导面板（D-80）', async () => {
     renderWizard();
     await chooseFile(makeFile('binary-ish', 'plan.mpp', 'application/octet-stream'));
-    const error = await screen.findByTestId('import-file-error');
-    expect(error.textContent).toContain('另存为 XML 或 Excel');
+    // jsdom 下 fetch 127.0.0.1:8377 必然失败 → probeConverter 返回 null → 引导面板
+    const setup = await screen.findByTestId('mpp-setup');
+    expect(setup.textContent).toContain('数据不出本机');
+    expect(setup.textContent).toContain('fetch-mpp-converter.py');
     // 未进入预览步骤
     expect(screen.queryByTestId('import-counts')).toBeNull();
   });
