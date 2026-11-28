@@ -138,3 +138,33 @@ describe('WBS 列宽拖拽（需求变更 4 / D-70）', () => {
     expect(screen.getByTestId('wbs-editor-name')).toBeTruthy();
   });
 });
+
+describe('列宽拖拽热区（P2 缺陷回归）', () => {
+  it('热区完全落在列头内部：right 非负，不被 overflow-hidden 裁剪', async () => {
+    await setup();
+    // 修复前 resizer right:-3 外伸列头右缘，被容器 overflow-hidden 裁掉，
+    // 实际可命中只剩内侧 3px；修复后热区 right-0 全在容器内（jsdom 无布局，
+    // 用「right 偏移非负 + 父容器 overflow-hidden」结构断言钉住该约束）
+    const fields = [
+      'wbs',
+      'name',
+      'type',
+      'duration',
+      'start',
+      'finish',
+      'predecessors',
+      'owner',
+      'progress',
+      'critical',
+      'notes',
+    ];
+    for (const field of fields) {
+      const resizer = screen.getByTestId(`column-resizer-${field}`);
+      const right = parseFloat(resizer.style.right) || 0;
+      expect(right, `${field} 列 resizer right 偏移`).toBeGreaterThanOrEqual(0);
+      expect(resizer.parentElement?.className).toContain('overflow-hidden');
+    }
+    // 热区宽度拉到 8px（w-2），覆盖右内边距全宽
+    expect(screen.getByTestId('column-resizer-name').className).toContain('w-2');
+  });
+});

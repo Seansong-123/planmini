@@ -209,11 +209,12 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                 title={col.hint}
               >
                 <span className="block truncate">{col.label}</span>
-                {/* 列宽拖拽分隔线（需求变更 4 / D-70）：右缘 6px 热区；双击恢复默认 */}
+                {/* 列宽拖拽分隔线（需求变更 4 / D-70）：热区 8px（w-2=px-2 内边距宽）
+                    完全在列头内侧 —— 曾用 right:-3 外伸 3px，被 overflow-hidden 裁掉
+                    后热区只剩 3px（P2 缺陷）；w-2 恰覆盖右内边距，不遮挡列名文本 */}
                 <div
                   data-testid={`column-resizer-${col.field}`}
-                  className="absolute top-0 z-10 h-full w-1.5 cursor-col-resize hover:bg-blue-200"
-                  style={{ right: -3 }}
+                  className="absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize hover:bg-blue-200"
                   onMouseDown={(event) => beginColumnResize(col.field, event)}
                   onDoubleClick={(event) => {
                     event.stopPropagation();
