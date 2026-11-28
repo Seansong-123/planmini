@@ -1,0 +1,172 @@
+{
+  "tasks": [
+    {
+      "id": "p1",
+      "parentId": null,
+      "order": 0,
+      "name": "发布筹备",
+      "type": "task",
+      "duration": 0,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "p1-1",
+      "parentId": "p1",
+      "order": 0,
+      "name": "定价与包装",
+      "type": "task",
+      "duration": 3,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "产品",
+      "notes": ""
+    },
+    {
+      "id": "p1-2",
+      "parentId": "p1",
+      "order": 1,
+      "name": "渠道准备",
+      "type": "task",
+      "duration": 5,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "运营",
+      "notes": ""
+    },
+    {
+      "id": "p1-3",
+      "parentId": "p1",
+      "order": 2,
+      "name": "物料制作",
+      "type": "task",
+      "duration": 4,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "设计",
+      "notes": ""
+    },
+    {
+      "id": "p2",
+      "parentId": null,
+      "order": 1,
+      "name": "内测验证",
+      "type": "task",
+      "duration": 0,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "p2-1",
+      "parentId": "p2",
+      "order": 0,
+      "name": "内测招募",
+      "type": "task",
+      "duration": 2,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "运营",
+      "notes": ""
+    },
+    {
+      "id": "p2-2",
+      "parentId": "p2",
+      "order": 1,
+      "name": "内测反馈收集",
+      "type": "task",
+      "duration": 5,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "产品",
+      "notes": ""
+    },
+    {
+      "id": "p2-3",
+      "parentId": "p2",
+      "order": 2,
+      "name": "问题修复",
+      "type": "task",
+      "duration": 4,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "研发",
+      "notes": ""
+    },
+    {
+      "id": "p3",
+      "parentId": null,
+      "order": 2,
+      "name": "发布会筹备",
+      "type": "task",
+      "duration": 0,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "",
+      "notes": ""
+    },
+    {
+      "id": "p3-1",
+      "parentId": "p3",
+      "order": 0,
+      "name": "发布会策划",
+      "type": "task",
+      "duration": 3,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "运营",
+      "notes": ""
+    },
+    {
+      "id": "p3-2",
+      "parentId": "p3",
+      "order": 1,
+      "name": "发布会彩排",
+      "type": "task",
+      "duration": 1,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "运营",
+      "notes": ""
+    },
+    {
+      "id": "p4",
+      "parentId": null,
+      "order": 3,
+      "name": "正式发布",
+      "type": "milestone",
+      "duration": 0,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "项目经理",
+      "notes": ""
+    },
+    {
+      "id": "p5",
+      "parentId": null,
+      "order": 4,
+      "name": "发布复盘",
+      "type": "task",
+      "duration": 2,
+      "constraint": { "type": "ASAP" },
+      "progress": 0,
+      "owner": "产品",
+      "notes": ""
+    }
+  ],
+  "dependencies": [
+    { "id": "pd01", "predecessorId": "p1-1", "successorId": "p1-2", "type": "FS", "lag": 0 },
+    { "id": "pd02", "predecessorId": "p1-1", "successorId": "p1-3", "type": "SS", "lag": 1 },
+    { "id": "pd03", "predecessorId": "p1-2", "successorId": "p2-1", "type": "FS", "lag": 0 },
+    { "id": "pd04", "predecessorId": "p1-3", "successorId": "p2-1", "type": "FS", "lag": 0 },
+    { "id": "pd05", "predecessorId": "p2-1", "successorId": "p2-2", "type": "FS", "lag": 0 },
+    { "id": "pd06", "predecessorId": "p2-2", "successorId": "p2-3", "type": "FS", "lag": 0 },
+    { "id": "pd07", "predecessorId": "p2-3", "successorId": "p3-1", "type": "FS", "lag": 0 },
+    { "id": "pd08", "predecessorId": "p3-1", "successorId": "p3-2", "type": "FS", "lag": 0 },
+    { "id": "pd09", "predecessorId": "p3-2", "successorId": "p4", "type": "FS", "lag": 0 },
+    { "id": "pd10", "predecessorId": "p4", "successorId": "p5", "type": "FS", "lag": 0 }
+  ]
+}
