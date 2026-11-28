@@ -49,6 +49,17 @@ interface UiStoreState {
   detailTaskId: string | null;
   /** 当前选中的依赖箭头 ID（null = 无；Delete 删除依赖用） */
   selectedDependencyId: string | null;
+  /**
+   * WBS 多选集（保持选择顺序；需求变更 12 / D-79）。
+   * 空数组 = 未多选（单选行为完全兼容）；主选 selectedTaskId 仍在 projectStore
+   * 单独保留，详情抽屉/状态栏/左右同步沿用主选语义。UI 状态不进撤销历史；
+   * 消费侧按可见行过滤（折叠摘要的后代不进选择集）。
+   */
+  selectedTaskIds: string[];
+  /** 整组替换多选集（Shift+点击区间选择） */
+  setSelectedTaskIds(ids: string[]): void;
+  /** toggle 一行加入/移出多选集（Ctrl/Cmd+点击） */
+  toggleSelectedTaskId(taskId: string): void;
   /** WBS 列宽（UI 偏好，localStorage 持久化，D-70；不进撤销历史） */
   columnWidths: Record<WbsColumnField, number>;
   beginEdit(cell: EditingCell): void;
@@ -82,7 +93,17 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   leftPanelWidth: PANEL_DEFAULT_WIDTH,
   detailTaskId: null,
   selectedDependencyId: null,
+  selectedTaskIds: [],
   columnWidths: loadColumnWidths(),
+
+  setSelectedTaskIds: (ids) => set({ selectedTaskIds: ids }),
+
+  toggleSelectedTaskId: (taskId) =>
+    set((state) => ({
+      selectedTaskIds: state.selectedTaskIds.includes(taskId)
+        ? state.selectedTaskIds.filter((id) => id !== taskId)
+        : [...state.selectedTaskIds, taskId],
+    })),
 
   beginEdit: (cell) => set({ editingCell: cell }),
   endEdit: () => set({ editingCell: null }),
@@ -141,6 +162,7 @@ export function resetUiStoreForTests(): void {
     leftPanelWidth: PANEL_DEFAULT_WIDTH,
     detailTaskId: null,
     selectedDependencyId: null,
+    selectedTaskIds: [],
     columnWidths: loadColumnWidths(),
   });
 }

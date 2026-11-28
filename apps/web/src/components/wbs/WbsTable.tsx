@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
 import type { Dependency } from '@planmini/core';
 import { computeDropPosition, type DropPosition } from '../../lib/taskTreeOps';
-import { computeVisibleRows } from '../../lib/wbsRows';
+import { computeVisibleRows, filterVisibleIds } from '../../lib/wbsRows';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
 import { useWbsEditing } from '../../hooks/useWbsEditing';
@@ -52,6 +52,9 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const selectedTaskId = useProjectStore((state) => state.selectedTaskId);
   const selectTask = useProjectStore((state) => state.selectTask);
   const toggleCollapse = useProjectStore((state) => state.toggleCollapse);
+  const selectedTaskIds = useUiStore((state) => state.selectedTaskIds);
+  const setSelectedTaskIds = useUiStore((state) => state.setSelectedTaskIds);
+  const toggleSelectedTaskId = useUiStore((state) => state.toggleSelectedTaskId);
   const openTaskDetail = useUiStore((state) => state.openTaskDetail);
   const editingCell = useUiStore((state) => state.editingCell);
   const beginEdit = useUiStore((state) => state.beginEdit);
@@ -72,6 +75,12 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const [columnResize, setColumnResize] = useState<ColumnResizeState | null>(null);
 
   const rows = useMemo(() => (schedule ? computeVisibleRows(schedule.tasks) : []), [schedule]);
+  /** 多选集（D-79）：store 里的集合按可见行过滤（折叠摘要的后代不参与高亮与批量操作） */
+  const multiSelectedIds = useMemo(
+    () => (schedule ? filterVisibleIds(schedule.tasks, selectedTaskIds) : []),
+    [schedule, selectedTaskIds],
+  );
+  const multiSelectedSet = useMemo(() => new Set(multiSelectedIds), [multiSelectedIds]);
   const wbsByTaskId = useMemo(() => {
     const map = new Map<string, string>();
     for (const task of schedule?.tasks ?? []) map.set(task.id, task.wbs);
@@ -120,6 +129,39 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
       setColumnResize({ field, startX: event.clientX, startWidth: columnWidths[field] });
     },
     [columnWidths],
+  );
+
+  /**
+   * 行点击选择（需求变更 12 / D-79）：
+   * - Shift+点击：从主选（锚点）到点击行的所有可见行按顺序加入多选集，主选不变；
+   * - Ctrl/Cmd+点击：toggle 该行加入/移出多选集，主选不变（锚点语义，M3/M5 沿用主选）；
+   * - 单击（无修饰键）：回到单选（清多选集 + 设主选，既有行为）。
+   */
+  const handleRowSelect = useCallback(
+    (taskId: string, event: ReactMouseEvent<HTMLDivElement>): void => {
+      const visibleIds = rows.map((row) => row.id);
+      if (event.shiftKey) {
+        const anchorIndex = selectedTaskId === null ? -1 : visibleIds.indexOf(selectedTaskId);
+        const targetIndex = visibleIds.indexOf(taskId);
+        if (anchorIndex === -1 || targetIndex === -1) {
+          // 无有效主选锚点时退化为单选
+          setSelectedTaskIds([]);
+          selectTask(taskId);
+          return;
+        }
+        const [from, to] =
+          anchorIndex <= targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
+        setSelectedTaskIds(visibleIds.slice(from, to + 1));
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        toggleSelectedTaskId(taskId);
+        return;
+      }
+      setSelectedTaskIds([]);
+      selectTask(taskId);
+    },
+    [rows, selectTask, selectedTaskId, setSelectedTaskIds, toggleSelectedTaskId],
   );
 
   const virtualizer = useVirtualizer({
@@ -235,6 +277,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                   key={task.id}
                   task={task}
                   selected={task.id === selectedTaskId}
+                  multiSelected={multiSelectedSet.has(task.id)}
                   dependencies={dependencies}
                   wbsByTaskId={wbsByTaskId}
                   columnWidth={columnWidth}
@@ -250,7 +293,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                     width: '100%',
                     transform: `translateY(${virtualItem.start - WBS_HEADER_HEIGHT}px)`,
                   }}
-                  onSelect={selectTask}
+                  onSelect={handleRowSelect}
                   onToggleCollapse={toggleCollapse}
                   onToggleFlag={structure.toggleFlagged}
                   onOpenDetail={openTaskDetail}

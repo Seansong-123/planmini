@@ -37,6 +37,8 @@ const DROP_HINT_SHADOW: Record<'before' | 'after', string> = {
 interface WbsRowProps {
   task: ScheduledTask;
   selected: boolean;
+  /** 在多选集内（非主选；D-79 批量选择） */
+  multiSelected: boolean;
   dependencies: Dependency[];
   wbsByTaskId: Map<string, string>;
   /** 当前生效列宽（D-70 列宽拖拽） */
@@ -49,7 +51,8 @@ interface WbsRowProps {
   /** 拖拽落点提示：目标行前/后/内部 */
   dropHint: DropPosition | null;
   style?: CSSProperties;
-  onSelect(taskId: string): void;
+  /** 行点击：携带修饰键供上层区分单选/区间/多选切换（D-79） */
+  onSelect(taskId: string, event: MouseEvent<HTMLDivElement>): void;
   onToggleCollapse(taskId: string): void;
   /** 切换手动标记重点关注（flagged，单击关键列格子；D-68） */
   onToggleFlag(taskId: string): void;
@@ -125,6 +128,7 @@ function editorInitialValue(field: EditableField, task: ScheduledTask, display: 
 export function WbsRow({
   task,
   selected,
+  multiSelected,
   dependencies,
   wbsByTaskId,
   columnWidth,
@@ -148,7 +152,7 @@ export function WbsRow({
 }: WbsRowProps) {
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
     event.stopPropagation();
-    onSelect(task.id);
+    onSelect(task.id, event);
   };
 
   const editingField: WbsColumnField | null =
@@ -273,10 +277,15 @@ export function WbsRow({
     );
   };
 
+  // 选中态（需求变更 12 / D-79）：主选与多选行同为浅蓝底，主选行加强描边区分；
+  // data-selected = 主选 ∪ 多选（等价标记，测试用 [data-testid][data-selected=true] 查询）
+  const inSelection = selected || multiSelected;
   return (
     <div
       data-testid={`wbs-row-${task.wbs}`}
       data-task-id={task.id}
+      data-selected={inSelection ? 'true' : undefined}
+      data-primary-selected={selected ? 'true' : undefined}
       onClick={handleClick}
       draggable={draggable}
       onDragStart={(event) => onDragStart(task.id, event)}
@@ -285,9 +294,9 @@ export function WbsRow({
       onDragEnd={onDragEnd}
       className={`flex items-center border-b border-slate-100 ${
         task.isSummary ? 'bg-slate-50 font-semibold text-slate-900' : 'text-slate-700'
-      } ${selected ? 'bg-blue-50' : ''} ${dropHint === 'inside' ? 'bg-blue-100' : ''} ${
-        isDragging ? 'opacity-50' : ''
-      }`}
+      } ${inSelection ? 'bg-blue-50' : ''} ${
+        selected ? 'outline outline-1 -outline-offset-1 outline-blue-500' : ''
+      } ${dropHint === 'inside' ? 'bg-blue-100' : ''} ${isDragging ? 'opacity-50' : ''}`}
       style={{ height: WBS_ROW_HEIGHT, minWidth: 0, ...dropStyle, ...style }}
     >
       {WBS_COLUMNS.map((col) => {

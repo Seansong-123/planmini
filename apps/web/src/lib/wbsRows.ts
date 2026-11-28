@@ -20,3 +20,15 @@ export function computeVisibleRows(tasks: ScheduledTask[]): ScheduledTask[] {
   }
   return result;
 }
+
+/**
+ * 多选集按可见行过滤并按先序（可见顺序）排序（需求变更 12 / D-79）：
+ * 折叠摘要的后代不进选择集，避免不可见操作；返回顺序即批量操作的作用顺序。
+ */
+export function filterVisibleIds(tasks: ScheduledTask[], ids: string[]): string[] {
+  if (ids.length === 0) return [];
+  const idSet = new Set(ids);
+  return computeVisibleRows(tasks)
+    .filter((row) => idSet.has(row.id))
+    .map((row) => row.id);
+}

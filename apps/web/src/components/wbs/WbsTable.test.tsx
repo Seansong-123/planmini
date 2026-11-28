@@ -271,6 +271,104 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
   });
 });
 
+describe('多选与批量选择（需求变更 12 / D-79）', () => {
+  async function setupThree(): Promise<void> {
+    await setup({
+      tasks: [
+        { id: 'a', name: '任务一', duration: 1 },
+        { id: 'b', name: '任务二', duration: 1, order: 1 },
+        { id: 'c', name: '任务三', duration: 1, order: 2 },
+      ],
+    });
+  }
+
+  it('Shift+点击：主选锚点到点击行的所有可见行按顺序加入多选集，主选不变', async () => {
+    await setupThree();
+    fireEvent.click(row('1')); // 锚点 = a
+    fireEvent.click(row('3'), { shiftKey: true });
+    const ids = useUiStore.getState().selectedTaskIds;
+    expect(ids).toEqual(['a', 'b', 'c']); // 选择顺序 = 可见行顺序
+    expect(useProjectStore.getState().selectedTaskId).toBe('a'); // 主选（锚点）不变
+    // 三行高亮，主选行带 data-primary-selected
+    expect(row('1').getAttribute('data-selected')).toBe('true');
+    expect(row('2').getAttribute('data-selected')).toBe('true');
+    expect(row('3').getAttribute('data-selected')).toBe('true');
+    expect(row('1').getAttribute('data-primary-selected')).toBe('true');
+    expect(row('2').getAttribute('data-primary-selected')).toBeNull();
+    // 主选加强描边、多选行仅浅蓝底
+    expect(row('1').className).toContain('outline-blue-500');
+    expect(row('2').className).not.toContain('outline-blue-500');
+    expect(row('2').className).toContain('bg-blue-50');
+  });
+
+  it('Shift+点击向上区间：点击行在锚点之前同样成立', async () => {
+    await setupThree();
+    fireEvent.click(row('3'));
+    fireEvent.click(row('1'), { shiftKey: true });
+    expect(useUiStore.getState().selectedTaskIds).toEqual(['a', 'b', 'c']);
+  });
+
+  it('Ctrl/Cmd+点击 toggle 加入/移出多选集，主选不变', async () => {
+    await setupThree();
+    fireEvent.click(row('2'));
+    fireEvent.click(row('1'), { metaKey: true });
+    fireEvent.click(row('3'), { ctrlKey: true });
+    expect(useUiStore.getState().selectedTaskIds).toEqual(['a', 'c']);
+    expect(useProjectStore.getState().selectedTaskId).toBe('b'); // 主选不变
+    fireEvent.click(row('1'), { metaKey: true }); // 再点移出
+    expect(useUiStore.getState().selectedTaskIds).toEqual(['c']);
+  });
+
+  it('单击（无修饰键）回到单选：清多选集并设主选（既有行为兼容）', async () => {
+    await setupThree();
+    fireEvent.click(row('1'));
+    fireEvent.click(row('3'), { shiftKey: true });
+    expect(useUiStore.getState().selectedTaskIds).toHaveLength(3);
+    fireEvent.click(row('2'));
+    expect(useUiStore.getState().selectedTaskIds).toEqual([]);
+    expect(useProjectStore.getState().selectedTaskId).toBe('b');
+    expect(row('1').getAttribute('data-selected')).toBeNull();
+    expect(row('2').getAttribute('data-selected')).toBe('true');
+  });
+
+  it('无主选时 Shift+点击退化为单选', async () => {
+    await setupThree();
+    fireEvent.click(row('2'), { shiftKey: true });
+    expect(useUiStore.getState().selectedTaskIds).toEqual([]);
+    expect(useProjectStore.getState().selectedTaskId).toBe('b');
+  });
+
+  it('折叠摘要的后代不进选择集（只按可见行计）', async () => {
+    await setup({
+      tasks: [
+        { id: 'p', name: '摘要' },
+        { id: 'c1', name: '子一', parentId: 'p' },
+        { id: 'z', name: '尾任务', order: 1 },
+      ],
+    });
+    fireEvent.click(screen.getByTestId('wbs-toggle-1')); // 折叠摘要 p，隐藏 1.1
+    fireEvent.click(row('1'));
+    fireEvent.click(row('2'), { shiftKey: true }); // 可见行 1 → 2（原第 3 行）
+    const ids = useUiStore.getState().selectedTaskIds;
+    expect(ids).toEqual(['p', 'z']);
+    expect(ids).not.toContain('c1');
+    expect(screen.queryByTestId('wbs-row-1.1')).toBeNull();
+  });
+
+  it('多选行数据标记可用 [data-testid][data-selected=true] 查询（等价标记）', async () => {
+    await setupThree();
+    fireEvent.click(row('1'));
+    fireEvent.click(row('2'), { shiftKey: true });
+    const selectedRows = screen.getAllByTestId(/^wbs-row-/).filter(
+      (el) => el.getAttribute('data-selected') === 'true',
+    );
+    expect(selectedRows.map((el) => el.getAttribute('data-testid'))).toEqual([
+      'wbs-row-1',
+      'wbs-row-2',
+    ]);
+  });
+});
+
 describe('虚拟滚动（M3-1）', () => {
   it('1,000 行只渲染可视窗口行数，远小于总数', async () => {
     const tasks = Array.from({ length: 1000 }, (_, i) => ({
