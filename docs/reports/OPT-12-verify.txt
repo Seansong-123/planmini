@@ -1,0 +1,93 @@
+OPT-12 验收报告（2026-11-28）
+需求：D-84 WBS 总浮时列 + 近关键高亮（用户反馈：只看「关键=是/否」无法理解
+串链仍全非关键；追加：deadline 驱动项目关键路径退化为单项，需准关键链可视化）
+==============================================================
+
+一、结论
+--------
+① 总浮时列：DONE。WBS「关键」与「备注」之间新增只读列（88px，12 列合计
+   1280→1368px）：
+   · 叶子/里程碑显示自身 totalFloat（整数工作日，可为 0 与负数、负数照实显示；
+     当前模型无 deadline 不产生负值）；
+   · 摘要行显示后代最小浮时（决定摘要缓冲的关键值；不读引擎摘要浮时——
+     schedule.ts rollup 路径摘要浮时恒写 0 无信息量）；
+   · 列头 title「总浮时（工作日）：任务可延迟而不影响项目完工的缓冲；0=关键」；
+   · data-testid=wbs-cell-float-{wbs}；不做列排序（避免扩范围）；
+   · Excel 导出列固定 12 列不加浮时（飞书模板列固定），仅 WBS 表展示；CPM 引擎零改动。
+② 近关键高亮：DONE。近关键 = 非关键且 0 < 总浮时 ≤ 阈值（关键 float=0 不算）：
+   · 阈值 nearCriticalThreshold：uiStore 会话内展示偏好（默认 5 工作日、钳制 1–20、
+     四舍五入取整），项目设置抽屉数字输入即时生效（data-testid=near-critical-threshold）；
+     不进 Project 数据、不持久化、不产撤销历史（同 D-70 列宽纪律）；
+   · WBS 浮时数值橙 #B45309（白底对比 5.3:1 过 axe AA；摘要行不参与着色）；
+   · 甘特任务条叠加 1.5px #F59E0B 橙描边标记（data-testid=near-critical-marker-{id}，
+     装饰层不截获拖拽热区；仅任务条，摘要括号条与里程碑菱形不描边；条本体 border
+     仍归选中态 2px 蓝，互不覆盖）；
+   · 图例新增「近关键（浮时≤N）」随阈值即时更新（data-testid=gantt-legend-near-critical）。
+③ 顺带修复（同文件域内既有缺陷）：WbsRow 列渲染 map 中 name/critical 两列返回元素
+   缺 React key（先于本单存在的控制台警告，OPT-11 第五节曾归因至本域在途文件）——
+   Fragment 包裹补 key，最终 verify 日志 key 警告 0 次。
+
+二、变更文件（15 文件；新增测试 12 例）
+--------
+- apps/web/src/components/wbs/wbsColumns.ts    totalFloat 列定义 + isNearCritical /
+  clampNearCriticalThreshold / 阈值常量 / COLOR_NEAR_CRITICAL_TEXT
+- apps/web/src/components/wbs/WbsRow.tsx       displayTotalFloat（摘要=后代最小浮时）+
+  浮时单元格橙色 + 列渲染 key 顺带修复
+- apps/web/src/components/wbs/WbsTable.tsx     注释列数 12
+- apps/web/src/store/uiStore.ts                nearCriticalThreshold + setter（含测试 reset）
+- apps/web/src/components/gantt/ganttConstants.ts  橙描边色与 1.5px 常量
+- apps/web/src/components/gantt/GanttBar.tsx   NearCriticalMarker（TaskBar 内装饰层）
+- apps/web/src/components/gantt/GanttChart.tsx 图例近关键项（LegendSwatch outline 形态）
+- apps/web/src/components/settings/ProjectSettingsDrawer.tsx 近关键阈值输入（1–20）
+- 测试：WbsTable.test.tsx(+7：标准算例 fixture 逐行 t1~t5=0/t6=9、摘要最小后代浮时、
+  里程碑自身值、displayTotalFloat 纯函数（摘要不读引擎浮时/负数照实）、表头 title、
+  WBS 橙色阈值即时生效、isNearCritical 边界 float=5 算/6 不算/关键不算/负不算) /
+  GanttBar.test.tsx(+4：描边渲染与关键/超阈值豁免、阈值即时生效、摘要里程碑不描边) /
+  ProjectSettingsDrawer.test.tsx(+1：默认 5、修改即时写 uiStore、钳制 1–20、不产历史)；
+  另更新 2 例既有断言（12 列表头顺序、关键列头索引）+ 图例用例扩展近关键项与阈值联动；
+  合计新增 12 例
+- 文档：docs/USER-GUIDE.md 第 3 节列定义表补总浮时行、第 5 节补近关键说明；
+  DECISIONS.md D-84（总浮时列与近关键并入一条）；CHANGELOG.md 1.11.0
+- TASKS.md：未动（本单原指令「禁碰 TASKS」且文件内无 D-84 预置条目；如需补记请指示）
+
+三、验证证据（最终轮全 0，2026-11-28 22:50–22:55，低负载窗口）
+--------
+- pnpm verify         EXIT=0 一次通过（load=8）：lint+prettier ✓ / typecheck ✓ /
+  core 143×2 双时区 ✓（perf best=76.3ms / 62.8ms，阈值 200ms）/ exporter 32 ✓ /
+  importer 34 ✓ / web 581 ✓ / build ✓
+  · core perf 假失败取证：此前三轮全量 verify 各出现 1 次（best 420.5ms / 240.3ms /
+    294.9ms vs 200ms；系统负载 130–199，外部进程毛刺，D-84 与 D-85 双 agent 并行期）；
+    隔离单跑 schedule.perf 2/2 ✓（best=62.9ms，3 倍余量）后于低负载窗口全量复跑全绿，
+    断言未删改（预案口径，同 OPT-7/OPT-11 第四节）
+  · exporter「生成四张工作表」在并发 verify 曾 5s 超时 2 次（ExcelJS 重内存用例 +
+    并发负载），隔离单跑 32/32 ✓ ×2 取证；最终轮 verify 一次通过
+- pnpm verify:excel   EXIT=0（38 例：标准算例/摘要变体/dateAsText 读回断言通过）
+- pnpm e2e            EXIT=0（7 passed）
+- pnpm release:ext    EXIT=0 → 版本 1.11.0（1.10.1 → minor；CHANGELOG 顶部版本段，
+  build:extension 注入 manifest.version=1.11.0，verify:extension 真机 8/8 PASS 含
+  扩展 origin IndexedDB 刷新持久）
+  · key 修复后经 build:extension + verify:extension 同版本重建产物（未重发版本段），
+    manifest.version 仍 1.11.0 与 CHANGELOG 一致
+- React key 警告：最终 verify 日志「unique key」出现 0 次（修复前每轮 web 测试必有）
+
+四、并行域隔离说明（D-85 同日并行）
+--------
+D-84 实现期间检测到 D-85 会话在同一工作树在途（ExportMenu/dependencyOps/
+scheduleErrorText.ts/tmp-tpl.test.ts 等，中间态带 TS6133 类型错误）：暂停最终门禁
+等待其收敛（22:17–22:39 轮询），其提交 416c23e（fix，精确清单）+ 132c622（OPT-11
+报告）均未卷入本单文件；版本基线由其 patch 推进到 1.10.1 后，本单 minor 正常出
+1.11.0。本单 commit 精确指定文件清单（git add <逐个文件>，未用 -A）；共享文档
+CHANGELOG/DECISIONS/USER-GUIDE 提交时工作树仅含本单 hunk（D-85 hunk 已随其提交
+落库）。中间轮曾按旧 note 预发 CHANGELOG 1.11.0 一节（未提交），已按主会话指定
+note「D-84 总浮时列+近关键高亮」修正。
+
+五、风险与下一步
+--------
+- 摘要行显示后代最小浮时但不参与近关键着色：若用户期望摘要也橙色，可按
+  displayTotalFloat(摘要) ≤ 阈值扩展判定（一行改动 + 1 测试）。
+- 里程碑不渲染甘特橙描边（规格只写「任务条」）：WBS 浮时数值橙已覆盖里程碑；
+  若需菱形描边属一行扩展。
+- 近关键阈值为会话内偏好（刷新后回默认 5）：与「不持久化」规格一致；若用户反馈
+  需要记忆，可平移 D-70 列宽的 localStorage 方案（需换 key 版本前缀）。
+- core perf 与 exporter 超时假失败在双 agent 并行时仍会偶发：预案为隔离复跑取证、
+  不删断言；若后续常态并行，可考虑上调 vitest testTimeout 或门禁串行化。
