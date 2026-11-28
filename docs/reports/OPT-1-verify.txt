@@ -1,0 +1,88 @@
+OPT-1 需求变更验证报告（2026-11-28）
+================================================================
+范围：需求变更 1~5（D-67~D-71），五项同单实施。
+生成方式：pnpm verify / pnpm verify:excel / pnpm e2e 实跑记录 + 结构断言 +
+Playwright 无头浏览器几何实测（临时诊断脚本，不入仓库）。
+
+一、三命令退出码
+----------------------------------------------------------------
+pnpm verify        退出码 0（lint + typecheck + test + build 全绿）
+pnpm verify:excel  退出码 0（40 项读回断言，ok=true）
+pnpm e2e           退出码 0（Chromium/WebKit/Firefox 7 passed）
+
+二、单元测试规模（verify 内）
+----------------------------------------------------------------
+packages/core      143 passed（新增 9：flagged 兼容 4 + SNET 顶回警告 3 改造 + SNET 负例 2）
+packages/exporter   32 passed（新增 2：flagged 关键路径列四态 + 旧数据无字段回归）
+packages/importer   34 passed（存量回归，无新增）
+apps/web           381 passed（新增 35：开始/完成编辑 12、关键列星标 4、甘特星标 3、
+                   甘特名称标签 5、列宽拖拽 7、状态栏回归 1、flagged 往返 1、粘贴 1、
+                   既有断言按新需求更新 1 处）
+合计               590 passed / 0 failed
+
+三、关键场景结果
+----------------------------------------------------------------
+【需求 1】开始/完成列编辑（D-67）
+- SNET 写入：开始列输入 2026-01-20 → constraint={type:'SNET',date:'2026-01-20'}，
+  排期重算显示 2026-01-20；已有 SNET 更新日期、已有 MSO 保持类型只更新日期、
+  ASAP/FNET 覆写为 SNET；里程碑开始可编辑（写 SNET）。
+- 依赖顶回警告：前置 10 工作日 + 后继 SNET 2026-01-08 → 实际开始 2026-01-19，
+  core 产出 CONSTRAINT_CONFLICT（含输入日期与实际日期文案），toast
+  「开始日期被前置依赖约束为 2026-01-19」可见，WarningBanner 黄条持久展示。
+- 完成反算工期：5 工期任务开始 01-05，输入完成 01-07 → duration=3，开始不变；
+  后继依赖随工期顺延并可撤销。
+- <1 拦截：输入完成早于开始 → 红框「完成日期不能早于开始日期（工期至少 1 个
+  工作日）」不写入；空值红框；Esc 取消；blur 非法放弃。
+- 边界：里程碑完成列只读（双击开详情）；摘要两列只读（ADR-006，双击开详情）。
+
+【需求 2】flagged 手动重点关注（D-68）
+- 标记/取消：单击关键列格子切换 flagged（点「否」格子开、点 ★ 关），可撤销可重做；
+  摘要行亦可标记；双击格子仍打开详情抽屉。
+- 展示：计算关键=红点+「是」，flagged=橙★，双有=「是 + ★」，未标记=「否」；
+  列头 tooltip「★ = 手动重点关注」。
+- 甘特：flagged 任务条/里程碑叠加橙★，条色语义不变（关键红/普通蓝）。
+- 持久化：JSON serialize→parse 往返保留 flagged，旧 JSON 无字段视为 false；
+  复制粘贴保留；自动保存走 IndexedDB（updateProject 全链路）。
+- 导出值：计算关键→「是」，flagged→「是(手动)」，双有→「是(手动)」（手动优先），
+  双无→「否」；verify-excel flagged 变体 3 项断言全过。
+- CPM 零改动：同一项目开/关 flagged 排期结果逐字段一致（回归测试钉住）。
+
+【需求 3】甘特条任务名称（D-69）
+- 宽条（日缩放 5 天=160px）：条内白字 11px、truncate、pointer-events-none，
+  测试断言类名分支成立。
+- 窄条（月缩放 ~6px / 日缩放 1 天=32px）：名称外移条右侧深灰小字（slate-600）。
+- 里程碑：名称显示菱形右侧深灰小字；摘要括号条不渲染标签（保持现状）。
+- 虚拟化：1,000 任务 perf 测试断言标签数 ≤ 可视行数，不放大渲染面。
+
+【需求 4】列宽拖拽（D-70）
+- 拖拽：mousedown+mousemove 实时预览（380px），mouseup 落盘 localStorage
+  （key=planmini.v1.wbsColumnWidths）；行单元格宽度同步。
+- 钳制：名称列最小 80px / 上限 600px，WBS 窄列最小 40px。
+- 双击分隔线恢复默认宽度；重挂载（模拟刷新）后保留。
+- 不产生撤销历史：拖拽后 canUndo=false，history.undo 空。
+
+【需求 5】状态栏叠印缺陷修复（D-71）
+- 根因：WbsEditor 根节点 flex-1 缺 min-h-0，column flex 的 min-height:auto
+  按内容撑开。Playwright 实测（1280×700，20 任务样例）修复前 editor bottom=747
+  > 父容器 bottom=671，溢出 76px 与状态栏（671~700）同域绘制 → 叠印。
+- 修复：根节点加 min-h-0；实测修复后 editor/scroll/table bottom=671=statusbar top，
+  截图确认最后一行（5.1/5.2）完整可见、状态栏独立一行。
+- 回归测试：ProjectEditorPage.test 断言状态栏不在滚动容器内、与主工作区同级布局行、
+  编辑器根 min-h-0 + 滚动区 min-h-0/overflow-auto（jsdom 无布局，结构断言）。
+- 甘特右面板核对：行 flex 直接子项（stretch 定高）无此问题，未改动。
+- 顺带修复：外部名称标签 slate-500 在选中行底 axe contrast 4.17<4.5 → slate-600
+  （6.6:1）；e2e 任务条计数选择器排除 gantt-bar-label-（新标签 testid 引发的误计数）。
+
+四、既有断言更新（新旧行为冲突处）
+----------------------------------------------------------------
+1. TaskDetailDrawer.test「双击只读单元格（开始日期）打开抽屉」→ 开始列已开放编辑，
+   改用仍只读的 WBS 列断言详情入口（D-67）。
+2. e2e smoke/main-flow「data-testid^=gantt-bar- 计数」→ 排除 gantt-bar-label-。
+3. GanttBar.test 外部标签类名 text-slate-500 → text-slate-600（axe 对比度，D-71）。
+
+五、配套改动
+----------------------------------------------------------------
+- eslint ignores 补 playwright-report/test-results（失败 e2e 留下的 trace 资源
+  曾被扫描导致 lint 误报 972 错）。
+- docs：USER-GUIDE.md 3/4/5/12 节、README.md 功能清单与 verify:excel 断言数
+  （38→40）、TASKS.md OPT-1 四条 + 需求 5 补记。
