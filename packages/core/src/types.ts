@@ -34,6 +34,12 @@ export interface Task {
   notes: string;
   /** 摘要任务折叠状态；叶子任务忽略 */
   collapsed?: boolean;
+  /**
+   * 手动标记重点关注（需求变更 2，2026-11-28；D-68）。
+   * 可选字段向后兼容：旧数据无该字段视为 false；不参与 CPM 计算，
+   * 仅用于 WBS 关键列星标、甘特条星标与 Excel「关键路径」列的「是(手动)」输出。
+   */
+  flagged?: boolean;
 }
 
 export interface Dependency {

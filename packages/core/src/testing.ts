@@ -33,6 +33,7 @@ export interface TaskOverrides {
   progress?: number;
   owner?: string;
   notes?: string;
+  flagged?: boolean;
 }
 
 export function makeTask(o: TaskOverrides): Task {
@@ -47,6 +48,7 @@ export function makeTask(o: TaskOverrides): Task {
     progress: o.progress ?? 0,
     owner: o.owner ?? '',
     notes: o.notes ?? '',
+    ...(o.flagged !== undefined ? { flagged: o.flagged } : {}),
   };
 }
 
