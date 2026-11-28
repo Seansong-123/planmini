@@ -38,6 +38,10 @@ export const COLOR_SUMMARY = '#111827';
 export const COLOR_MILESTONE_NORMAL = '#374151';
 /** 手动重点关注星标（橙，D-68） */
 export const COLOR_FLAG_STAR = '#F59E0B';
+/** 近关键任务条橙描边（D-84 追加）：非关键且 0 < 总浮时 ≤ 阈值 */
+export const COLOR_BAR_NEAR_CRITICAL_STROKE = '#F59E0B';
+/** 近关键描边宽度 px */
+export const NEAR_CRITICAL_STROKE_WIDTH = 1.5;
 
 /** 非工作日竖条 */
 export const COLOR_NON_WORKING = '#F5F5F5';

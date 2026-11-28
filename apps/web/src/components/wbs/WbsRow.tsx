@@ -2,16 +2,26 @@
  * WBS 表行组件（主文档 2.3）。
  * 只读渲染 + 行内编辑入口：摘要行加粗浅灰底、行首三角折叠；
  * 叶子行双击进入编辑（名称/类型/工期/负责人/进度/备注/前置任务）；
- * 关键列「是/否」恒为调度结果、红点随「关键路径」开关显隐；选中高亮 bg-blue-50。
+ * 关键列「是/否」恒为调度结果、红点随「关键路径」开关显隐；
+ * 总浮时列只读展示（叶子/里程碑=自身值，摘要=后代最小浮时，D-84）；选中高亮 bg-blue-50。
  */
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
+import { Fragment } from 'react';
+import { getDescendantIds } from '@planmini/core';
 import type { Dependency, ScheduledTask } from '@planmini/core';
 import { formatPredecessorText } from '../../lib/predecessorText';
 import type { DropPosition } from '../../lib/taskTreeOps';
 import type { EditableField, EditingCell, TaskDetailSection } from '../../store/uiStore';
+import { useUiStore } from '../../store/uiStore';
 import { PredecessorCellEditor } from './PredecessorCellEditor';
 import { WbsCellEditor } from './WbsCellEditor';
-import { WBS_COLUMNS, WBS_ROW_HEIGHT, type WbsColumnField } from './wbsColumns';
+import {
+  COLOR_NEAR_CRITICAL_TEXT,
+  isNearCritical,
+  WBS_COLUMNS,
+  WBS_ROW_HEIGHT,
+  type WbsColumnField,
+} from './wbsColumns';
 
 /** 当前生效列宽（UI 偏好，D-70 列宽拖拽），field → px */
 export type ColumnWidthLookup = (field: WbsColumnField) => number;
@@ -72,7 +82,7 @@ interface WbsRowProps {
 }
 
 export function canEditCell(field: WbsColumnField, task: ScheduledTask): boolean {
-  if (field === 'wbs' || field === 'critical') {
+  if (field === 'wbs' || field === 'critical' || field === 'totalFloat') {
     return false;
   }
   // 摘要行两列日期只读（ADR-006：摘要数值全部由子任务汇总）
@@ -88,9 +98,27 @@ export function typeLabel(task: ScheduledTask): string {
   return TYPE_LABEL[task.type];
 }
 
+/**
+ * 总浮时列显示值（需求变更 16 / D-84）：
+ * 叶子任务与里程碑显示自身 totalFloat（整数工作日，可为 0 与负数，负数照实显示）；
+ * 摘要任务显示其后代中最小浮时（决定摘要缓冲的关键值），不读引擎对摘要自身算出的浮时。
+ */
+export function displayTotalFloat(task: ScheduledTask, allTasks: ScheduledTask[]): number {
+  if (!task.isSummary) return task.totalFloat;
+  const descendantIds = getDescendantIds(allTasks, task.id);
+  if (descendantIds.length === 0) return task.totalFloat;
+  const idSet = new Set(descendantIds);
+  let min = Number.POSITIVE_INFINITY;
+  for (const t of allTasks) {
+    if (idSet.has(t.id) && t.totalFloat < min) min = t.totalFloat;
+  }
+  return Number.isFinite(min) ? min : task.totalFloat;
+}
+
 function cellValue(
   field: WbsColumnField,
   task: ScheduledTask,
+  allTasks: ScheduledTask[],
   dependencies: Dependency[],
   wbsByTaskId: Map<string, string>,
 ): string {
@@ -115,6 +143,8 @@ function cellValue(
       return `${task.progress}%`;
     case 'critical':
       return '';
+    case 'totalFloat':
+      return String(displayTotalFloat(task, allTasks));
     case 'notes':
       return task.notes;
   }
@@ -154,6 +184,8 @@ export function WbsRow({
   onDrop,
   onDragEnd,
 }: WbsRowProps) {
+  /** 近关键阈值（D-84 追加）：展示偏好存 uiStore，行组件直接订阅保证即时生效 */
+  const nearCriticalThreshold = useUiStore((state) => state.nearCriticalThreshold);
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
     event.stopPropagation();
     onSelect(task.id, event);
@@ -249,14 +281,18 @@ export function WbsRow({
   );
 
   const renderPlainCell = (field: WbsColumnField, width: number): JSX.Element => {
-    const display = cellValue(field, task, dependencies, wbsByTaskId);
+    const display = cellValue(field, task, allTasks, dependencies, wbsByTaskId);
     const editable = canEditCell(field, task);
     const isEditing = editingField === field;
     const isPredecessors = field === 'predecessors';
+    // 总浮时列 testid 用短名 float（D-84）：wbs-cell-float-{wbs}
+    const testIdField = field === 'totalFloat' ? 'float' : field;
+    // 近关键（D-84 追加）：非关键且 0 < 总浮时 ≤ 阈值 → 数值橙色提示；摘要行不参与
+    const nearCritical = field === 'totalFloat' && isNearCritical(task, nearCriticalThreshold);
     return (
       <div
         key={field}
-        data-testid={`wbs-cell-${field}-${task.wbs}`}
+        data-testid={`wbs-cell-${testIdField}-${task.wbs}`}
         // h-full：空值单元格（如前置任务为空）内容高度为 0，会让双击热区消失
         // （真实浏览器下不可见/不可点，M7 E2E 发现）；撑满 32px 行高保证可点击
         className={`relative flex h-full items-center overflow-hidden px-2 ${editable ? 'cursor-cell' : ''} ${
@@ -291,7 +327,12 @@ export function WbsRow({
             />
           )
         ) : (
-          <span className="block truncate">{display}</span>
+          <span
+            className="block truncate"
+            style={nearCritical ? { color: COLOR_NEAR_CRITICAL_TEXT } : undefined}
+          >
+            {display}
+          </span>
         )}
         {isPredecessors && editable && !isEditing ? (
           // D-83 ⚙ 快速入口：hover 显示，单击打开任务详情抽屉并定位到「依赖」区
@@ -337,8 +378,13 @@ export function WbsRow({
     >
       {WBS_COLUMNS.map((col) => {
         const width = columnWidth(col.field);
-        if (col.field === 'name') return renderNameCell(width);
-        if (col.field === 'critical') return renderCriticalCell(width);
+        // name/critical 列渲染函数返回的元素不带 key，用 Fragment 补上
+        // （消除「Each child in a list should have a unique key」警告，D-84 收口顺带）
+        if (col.field === 'name')
+          return <Fragment key={col.field}>{renderNameCell(width)}</Fragment>;
+        if (col.field === 'critical') {
+          return <Fragment key={col.field}>{renderCriticalCell(width)}</Fragment>;
+        }
         return renderPlainCell(col.field, width);
       })}
     </div>

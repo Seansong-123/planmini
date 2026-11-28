@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectRepository } from '../../db/projectRepository';
 import { getAppVersion } from '../../lib/appVersion';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
+import { resetUiStoreForTests, useUiStore } from '../../store/uiStore';
 import { ProjectSettingsDrawer } from './ProjectSettingsDrawer';
 
 beforeEach(async () => {
   await projectRepository.database.projects.clear();
   resetProjectStoreForTests();
+  resetUiStoreForTests();
   await useProjectStore.getState().createProject({
     name: '设置项目',
     startDate: '2026-01-05',
@@ -18,6 +20,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   resetProjectStoreForTests();
+  resetUiStoreForTests();
   await projectRepository.database.projects.clear();
 });
 
@@ -290,5 +293,22 @@ describe('ProjectSettingsDrawer 版本显示（D-82）', () => {
     expect(getAppVersion()).toBe('0.0.0-dev');
     renderDrawer();
     expect(screen.getByTestId('app-version').textContent).toBe('PlanMini v0.0.0-dev');
+  });
+});
+
+describe('ProjectSettingsDrawer 近关键阈值（D-84）', () => {
+  it('默认 5；修改即时写入 uiStore 并钳制 1–20；UI 偏好不进项目数据', () => {
+    renderDrawer();
+    const input = screen.getByTestId('near-critical-threshold') as HTMLInputElement;
+    expect(input.value).toBe('5');
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(useUiStore.getState().nearCriticalThreshold).toBe(7);
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(useUiStore.getState().nearCriticalThreshold).toBe(1);
+    fireEvent.change(input, { target: { value: '25' } });
+    expect(useUiStore.getState().nearCriticalThreshold).toBe(20);
+    // 不走 updateProject：不产生撤销历史（近关键是展示偏好，不进 Project 数据）
+    expect(useProjectStore.getState().canUndo).toBe(false);
+    expect(useProjectStore.getState().history.undo).toHaveLength(0);
   });
 });

@@ -10,7 +10,12 @@ import {
   PANEL_MIN_WIDTH,
 } from '../components/layout/layoutConstants';
 import type { WbsColumnField } from '../components/wbs/wbsColumns';
-import { clampColumnWidth, defaultColumnWidth } from '../components/wbs/wbsColumns';
+import {
+  clampColumnWidth,
+  clampNearCriticalThreshold,
+  defaultColumnWidth,
+  NEAR_CRITICAL_DEFAULT_THRESHOLD,
+} from '../components/wbs/wbsColumns';
 import type { GanttZoom } from '../lib/ganttZoom';
 import { loadColumnWidths, saveColumnWidths } from '../lib/columnWidthStorage';
 
@@ -67,6 +72,13 @@ interface UiStoreState {
   toggleSelectedTaskId(taskId: string): void;
   /** WBS 列宽（UI 偏好，localStorage 持久化，D-70；不进撤销历史） */
   columnWidths: Record<WbsColumnField, number>;
+  /**
+   * 近关键阈值（工作日，1–20，默认 5；D-84 追加）。
+   * 会话内有效的展示偏好：不进 Project 数据、不持久化到 IndexedDB、不产撤销历史。
+   */
+  nearCriticalThreshold: number;
+  /** 设置近关键阈值（钳制 1–20，四舍五入取整；项目设置抽屉即时生效） */
+  setNearCriticalThreshold(value: number): void;
   beginEdit(cell: EditingCell): void;
   endEdit(): void;
   toggleShowCritical(): void;
@@ -103,8 +115,12 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   selectedDependencyId: null,
   selectedTaskIds: [],
   columnWidths: loadColumnWidths(),
+  nearCriticalThreshold: NEAR_CRITICAL_DEFAULT_THRESHOLD,
 
   setSelectedTaskIds: (ids) => set({ selectedTaskIds: ids }),
+
+  setNearCriticalThreshold: (value) =>
+    set({ nearCriticalThreshold: clampNearCriticalThreshold(value) }),
 
   toggleSelectedTaskId: (taskId) =>
     set((state) => ({
@@ -176,5 +192,6 @@ export function resetUiStoreForTests(): void {
     selectedDependencyId: null,
     selectedTaskIds: [],
     columnWidths: loadColumnWidths(),
+    nearCriticalThreshold: NEAR_CRITICAL_DEFAULT_THRESHOLD,
   });
 }

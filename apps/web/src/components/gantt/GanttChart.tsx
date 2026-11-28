@@ -29,6 +29,7 @@ import { useGanttDrag } from './useGanttDrag';
 import { useLinkDrag } from './useLinkDrag';
 import {
   COLOR_BAR_CRITICAL,
+  COLOR_BAR_NEAR_CRITICAL_STROKE,
   COLOR_BAR_NORMAL,
   COLOR_MILESTONE_NORMAL,
   COLOR_SUMMARY,
@@ -74,7 +75,7 @@ function LegendSwatch({
 }: {
   testId: string;
   color: string;
-  shape: 'bar' | 'diamond' | 'summary';
+  shape: 'bar' | 'diamond' | 'summary' | 'outline';
   label: string;
 }) {
   return (
@@ -87,6 +88,12 @@ function LegendSwatch({
       ) : null}
       {shape === 'summary' ? (
         <i className="inline-block h-1 w-5 border-t-2" style={{ borderColor: color }} />
+      ) : null}
+      {shape === 'outline' ? (
+        <i
+          className="inline-block h-2.5 w-5 rounded-[3px] bg-white"
+          style={{ border: `1.5px solid ${color}` }}
+        />
       ) : null}
       {label}
     </span>
@@ -103,6 +110,8 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
   const selectDependency = useUiStore((state) => state.selectDependency);
   const showCritical = useUiStore((state) => state.showCritical);
   const zoomLevel = useUiStore((state) => state.zoomLevel);
+  /** 近关键阈值（D-84 追加）：图例文案随设置抽屉修改即时更新 */
+  const nearCriticalThreshold = useUiStore((state) => state.nearCriticalThreshold);
 
   const rightScrollRef = useRef<HTMLDivElement | null>(null);
   const rowsRef = useRef<HTMLDivElement | null>(null);
@@ -260,6 +269,12 @@ export function GanttChart({ leftScrollRef, today }: GanttChartProps) {
           color={COLOR_BAR_CRITICAL}
           shape="bar"
           label="关键任务"
+        />
+        <LegendSwatch
+          testId="gantt-legend-near-critical"
+          color={COLOR_BAR_NEAR_CRITICAL_STROKE}
+          shape="outline"
+          label={`近关键（浮时≤${nearCriticalThreshold}）`}
         />
         <LegendSwatch
           testId="gantt-legend-milestone"

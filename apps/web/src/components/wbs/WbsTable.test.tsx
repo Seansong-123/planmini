@@ -2,12 +2,18 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { computeVisibleRows } from '../../lib/wbsRows';
 import { formatPredecessorText } from '../../lib/predecessorText';
-import type { ScheduledTask } from '@planmini/core';
+import type { Project, ScheduledTask } from '@planmini/core';
 import { projectRepository } from '../../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
 import { resetUiStoreForTests, useUiStore } from '../../store/uiStore';
 import { seedAndLoad } from '../../test-helpers/projects';
+import { isNearCritical } from './wbsColumns';
+import { displayTotalFloat } from './WbsRow';
 import { WbsTable } from './WbsTable';
+import standardExampleJson from '../../../../../fixtures/standard-example.json';
+
+// core 标准算例（主文档 4.8）：t1~t5 关键 float=0、t6 float=9（总浮时列 D-84 断言基准）
+const standardExample = standardExampleJson as unknown as Project;
 
 // 视口模拟（clientWidth/Height）与 ResizeObserver 桩在 test-setup.ts 全局提供
 
@@ -40,7 +46,7 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
     expect(scroll.getAttribute('aria-label')).toBe('WBS 任务列表');
   });
 
-  it('渲染 11 列表头，列名与顺序符合主文档 2.3.1', async () => {
+  it('渲染 12 列表头，列名与顺序符合主文档 2.3.1（总浮时列位于关键与备注之间，D-84）', async () => {
     await setup({ tasks: [{ id: 'a', name: '需求分析', duration: 3 }] });
     const header = screen.getByTestId('wbs-header');
     const labels = within(header)
@@ -57,6 +63,7 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
       '负责人',
       '进度',
       '关键',
+      '总浮时',
       '备注',
     ]);
   });
@@ -234,7 +241,7 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
   it('关键列表头说明「★ = 手动重点关注」', async () => {
     await setup({ tasks: [{ id: 'a', name: '任务', duration: 1 }] });
     const headers = screen.getAllByTestId('wbs-header-cell');
-    const criticalHeader = headers[headers.length - 2]; // 备注前一位 = 关键列
+    const criticalHeader = headers[headers.length - 3]; // 总浮时、备注之前 = 关键列（D-84 总浮时列插在关键之后）
     expect(criticalHeader?.getAttribute('title')).toBe('★ = 手动重点关注');
   });
 
@@ -368,6 +375,189 @@ describe('多选与批量选择（需求变更 12 / D-79）', () => {
       'wbs-row-1',
       'wbs-row-2',
     ]);
+  });
+});
+
+describe('总浮时列（需求变更 16 / D-84）', () => {
+  /** core 标准算例（fixtures/standard-example.json）写入仓储并加载渲染 */
+  async function setupStandardExample(): Promise<void> {
+    const created = await projectRepository.create({
+      name: standardExample.name,
+      startDate: standardExample.startDate,
+      calendar: standardExample.calendar,
+    });
+    await projectRepository.update({
+      ...created,
+      tasks: standardExample.tasks,
+      dependencies: standardExample.dependencies,
+    });
+    resetProjectStoreForTests();
+    await useProjectStore.getState().loadProject(created.id);
+    render(<WbsTable />);
+  }
+
+  function mkScheduled(over: Partial<ScheduledTask> & { id: string }): ScheduledTask {
+    return {
+      parentId: null,
+      order: 0,
+      name: over.id,
+      type: 'task',
+      duration: 1,
+      constraint: { type: 'ASAP' },
+      progress: 0,
+      owner: '',
+      notes: '',
+      wbs: '0',
+      level: 0,
+      isSummary: false,
+      childIds: [],
+      start: '2026-01-05',
+      finish: '2026-01-05',
+      earlyStart: '2026-01-05',
+      earlyFinish: '2026-01-05',
+      lateStart: '2026-01-05',
+      lateFinish: '2026-01-05',
+      totalFloat: 0,
+      isCritical: false,
+      warnings: [],
+      ...over,
+    } as ScheduledTask;
+  }
+
+  it('标准算例逐行断言：t1~t5 浮时 0、t6 浮时 9（里程碑显示自身值）', async () => {
+    await setupStandardExample();
+    const expected: Record<string, string> = {
+      '1': '0', // t1 需求分析（关键）
+      '2': '0', // t2 方案设计（关键）
+      '3': '0', // t3 开发（关键）
+      '4': '0', // t4 测试（关键）
+      '5': '0', // t5 上线里程碑（关键；里程碑显示自身浮时）
+      '6': '9', // t6 培训材料（SS+5 后置，非关键）
+    };
+    for (const [wbs, value] of Object.entries(expected)) {
+      expect(
+        within(row(wbs)).getByTestId(`wbs-cell-float-${wbs}`).textContent,
+        `WBS ${wbs} 总浮时`,
+      ).toBe(value);
+    }
+  });
+
+  it('摘要行显示后代中最小浮时', async () => {
+    await setup({
+      tasks: [
+        { id: 'a', name: '主链', duration: 5 },
+        { id: 's', name: '并行阶段', order: 1 },
+        { id: 'b1', name: '并行一天', parentId: 's', order: 0, duration: 1 },
+        { id: 'b2', name: '并行两天', parentId: 's', order: 1, duration: 2 },
+        { id: 'z', name: '收尾', order: 2, duration: 1 },
+      ],
+      deps: [{ predecessorId: 'a', successorId: 'z' }],
+    });
+    // 项目 2026-01-05 起五工作日历：a=1/5~1/9 关键，z=1/12 关键；b1/b2 无后继
+    // b1（工期1）LS=1/12 浮时 5、b2（工期2）LS=1/9 浮时 4 → 摘要 s 显示后代最小值 4
+    expect(within(row('1')).getByTestId('wbs-cell-float-1').textContent).toBe('0');
+    expect(within(row('2.1')).getByTestId('wbs-cell-float-2.1').textContent).toBe('5');
+    expect(within(row('2.2')).getByTestId('wbs-cell-float-2.2').textContent).toBe('4');
+    expect(within(row('2')).getByTestId('wbs-cell-float-2').textContent).toBe('4');
+    expect(within(row('3')).getByTestId('wbs-cell-float-3').textContent).toBe('0');
+  });
+
+  it('里程碑显示自身浮时（无后继时等于到项目完工的缓冲）', async () => {
+    await setup({
+      tasks: [
+        { id: 'a', name: '主链', duration: 5 },
+        { id: 'm', name: '中期里程碑', type: 'milestone', duration: 0, order: 1 },
+        { id: 'z', name: '后续工作', duration: 3, order: 2 },
+      ],
+      deps: [
+        { predecessorId: 'a', successorId: 'm' },
+        { predecessorId: 'a', successorId: 'z' },
+      ],
+    });
+    // a=1/5~1/9 关键；m 最早 1/12（FS+0 后继 = 前驱完成的下一工作日开工，同标准算例 t5）、
+    // 项目完工 1/14 → 浮时 2 个工作日
+    expect(within(row('1')).getByTestId('wbs-cell-float-1').textContent).toBe('0');
+    expect(within(row('2')).getByTestId('wbs-cell-float-2').textContent).toBe('2');
+    expect(within(row('3')).getByTestId('wbs-cell-float-3').textContent).toBe('0');
+  });
+
+  it('displayTotalFloat：摘要取后代最小值而非引擎摘要浮时；负数照实返回', () => {
+    const leaf4 = mkScheduled({ id: 'a', wbs: '1.1', parentId: 's', totalFloat: 4 });
+    const leaf1 = mkScheduled({ id: 'b', wbs: '1.2', parentId: 's', totalFloat: 1 });
+    // 引擎对摘要自身算出的 totalFloat（99）与后代最小值（1）不同：
+    // 显示规则取后代最小值（决定摘要缓冲的关键值），不读引擎摘要浮时
+    const summary = mkScheduled({
+      id: 's',
+      wbs: '1',
+      isSummary: true,
+      childIds: ['a', 'b'],
+      totalFloat: 99,
+    });
+    const tasks = [summary, leaf4, leaf1];
+    expect(displayTotalFloat(summary, tasks)).toBe(1);
+    expect(displayTotalFloat(leaf4, tasks)).toBe(4);
+    // 负数照实返回（当前模型无 deadline 不产生负值，显示层不截断）
+    const negative = mkScheduled({ id: 'n', wbs: '2', totalFloat: -2 });
+    expect(displayTotalFloat(negative, [negative])).toBe(-2);
+  });
+
+  it('近关键：0 < 浮时 ≤ 阈值的非关键任务浮时数值橙色（阈值默认 5，改阈值即时生效）', async () => {
+    await setup({
+      tasks: [
+        { id: 'a', name: '主链', duration: 5 },
+        { id: 's', name: '并行阶段', order: 1 },
+        { id: 'c4', name: '并行四天', parentId: 's', order: 0, duration: 4 },
+        { id: 'c5', name: '并行五天', parentId: 's', order: 1, duration: 5 },
+        { id: 'z1', name: '中段', order: 2, duration: 3 },
+        { id: 'z2', name: '收尾', order: 3, duration: 2 },
+      ],
+      deps: [
+        { predecessorId: 'a', successorId: 'z1' },
+        { predecessorId: 'z1', successorId: 'z2' },
+      ],
+    });
+    // 项目 2026-01-05 起：a=1/5~1/9、z1=1/12~1/14、z2=1/15~1/16（关键链，完工 1/16）；
+    // 摘要子任务无后继 → LS 随工期回退：c4（工期4）浮时 6、c5（工期5）浮时 5
+    const RGB_NEAR_CRITICAL = 'rgb(180, 83, 9)'; // #B45309，白底对比 5.3:1
+    expect(within(row('2.1')).getByTestId('wbs-cell-float-2.1').textContent).toBe('6');
+    expect(within(row('2.2')).getByTestId('wbs-cell-float-2.2').textContent).toBe('5');
+    // 橙色挂在格内数值 span 上（格子本身无内联色）
+    const floatSpan = (wbs: string): HTMLElement | null =>
+      row(wbs).querySelector('[data-testid="wbs-cell-float-' + wbs + '"] > span');
+    // float=5 ≤ 阈值 5 → 近关键橙色；float=6 > 阈值 → 普通
+    expect(floatSpan('2.2')?.style.color).toBe(RGB_NEAR_CRITICAL);
+    expect(floatSpan('2.1')?.style.color).toBe('');
+    // 关键任务（float=0）不算近关键
+    expect(floatSpan('1')?.style.color).toBe('');
+    // 摘要行显示后代最小浮时但不参与近关键着色（判定只对非摘要行）
+    expect(floatSpan('2')?.style.color).toBe('');
+    // 阈值改 6：即时生效，float=6 变橙
+    act(() => useUiStore.getState().setNearCriticalThreshold(6));
+    expect(floatSpan('2.1')?.style.color).toBe(RGB_NEAR_CRITICAL);
+    // 阈值改 1：float=5、6 都超阈值，橙色全部消失
+    act(() => useUiStore.getState().setNearCriticalThreshold(1));
+    expect(floatSpan('2.2')?.style.color).toBe('');
+    expect(floatSpan('2.1')?.style.color).toBe('');
+  });
+
+  it('isNearCritical 边界：float=5 算、=6 不算、float=0 关键不算、非正浮时不算（D-84）', () => {
+    const t = (totalFloat: number, isCritical = false): ScheduledTask =>
+      mkScheduled({ id: 'x', totalFloat, isCritical });
+    expect(isNearCritical(t(5), 5)).toBe(true);
+    expect(isNearCritical(t(1), 5)).toBe(true);
+    expect(isNearCritical(t(6), 5)).toBe(false);
+    expect(isNearCritical(t(0, true), 5)).toBe(false);
+    expect(isNearCritical(t(0), 5)).toBe(false); // float=0 即关键，防御性双保险
+    expect(isNearCritical(t(-2), 5)).toBe(false);
+  });
+
+  it('总浮时表头 title 说明「0=关键」语义', async () => {
+    await setup({ tasks: [{ id: 'a', name: '任务', duration: 1 }] });
+    const headers = screen.getAllByTestId('wbs-header-cell');
+    const floatHeader = headers[headers.length - 2]; // 备注前一位 = 总浮时列
+    expect(floatHeader?.getAttribute('title')).toBe(
+      '总浮时（工作日）：任务可延迟而不影响项目完工的缓冲；0=关键',
+    );
   });
 });
 

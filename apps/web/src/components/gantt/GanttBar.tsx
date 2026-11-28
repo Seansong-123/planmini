@@ -3,13 +3,17 @@
  * 普通 #2F6BFF、关键 #E5484D，圆角 3px 高 18px；进度深色填充按百分比；
  * 摘要为黑色括号形条（高 8px、两端向下小三角）；里程碑 18×18 菱形；
  * 选中任务条描边 2px #1D4ED8。关键路径开关关闭时全部按普通样式渲染。
+ * D-84 追加：近关键任务条（非关键且 0 < 总浮时 ≤ 阈值）叠加 1.5px 橙描边标记。
  * M5-2：拖拽预览用 CSS transform/宽度（不写库）；主体/右端热区触发拖拽回调。
  * D-76：进度填充右缘 ±5px 进度拖拽热区（预览松手提交），右端 0–6px 工期热区优先。
  */
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ScheduledTask } from '@planmini/core';
+import { useUiStore } from '../../store/uiStore';
+import { isNearCritical } from '../wbs/wbsColumns';
 import {
   COLOR_BAR_CRITICAL,
+  COLOR_BAR_NEAR_CRITICAL_STROKE,
   COLOR_BAR_NORMAL,
   COLOR_BAR_SELECTED,
   COLOR_FLAG_STAR,
@@ -21,6 +25,7 @@ import {
   GANTT_BAR_RADIUS,
   GANTT_MILESTONE_SIZE,
   GANTT_SUMMARY_HEIGHT,
+  NEAR_CRITICAL_STROKE_WIDTH,
 } from './ganttConstants';
 import { pxPerDayOf, progressHandleZone } from './dragGeometry';
 import { barRect, milestoneCenterX, type GanttTimeline } from './timeline';
@@ -77,6 +82,26 @@ function FlagStar({
     >
       ★
     </span>
+  );
+}
+
+/**
+ * 近关键橙描边标记（D-84 追加）：非关键且 0 < 总浮时 ≤ 阈值的任务条描 1.5px 橙边，
+ * 区别于关键红色填充与普通蓝条。描边挂在条内标记层上（选中态的 2px 蓝描边仍归
+ * 条本体 border，互不覆盖）；装饰层不截获拖拽热区。
+ */
+function NearCriticalMarker({ taskId }: { taskId: string }): JSX.Element {
+  return (
+    <span
+      data-testid={`near-critical-marker-${taskId}`}
+      className="pointer-events-none absolute inset-0 z-[5]"
+      style={{
+        border: `${NEAR_CRITICAL_STROKE_WIDTH}px solid ${COLOR_BAR_NEAR_CRITICAL_STROKE}`,
+        borderRadius: GANTT_BAR_RADIUS,
+      }}
+      title="近关键：浮时不超过阈值，延迟传导风险高"
+      aria-label="近关键任务"
+    />
   );
 }
 
@@ -304,6 +329,9 @@ function TaskBar({
   const { moveOffset, widthDelta } = previewOffsets(task, timeline, dragPreview);
   const barWidth = Math.max(rect.width + widthDelta, 2);
   const labelInline = barWidth >= BAR_LABEL_INLINE_MIN_WIDTH;
+  // 近关键（D-84 追加）：阈值从 uiStore 订阅，项目设置抽屉修改即时生效
+  const nearCriticalThreshold = useUiStore((state) => state.nearCriticalThreshold);
+  const nearCritical = isNearCritical(task, nearCriticalThreshold);
   // 进度预览（D-76）：progress 会话实时改填充宽度，不写库
   const progressPercent =
     dragPreview && dragPreview.taskId === task.id && dragPreview.mode === 'progress'
@@ -346,6 +374,7 @@ function TaskBar({
             }}
           />
         ) : null}
+        {nearCritical ? <NearCriticalMarker taskId={task.id} /> : null}
         {onBarPointerDown ? (
           <HotZones
             task={task}

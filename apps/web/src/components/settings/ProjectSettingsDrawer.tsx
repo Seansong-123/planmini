@@ -13,6 +13,8 @@ import { getAppVersion } from '../../lib/appVersion';
 import { Dialog } from '../common/Dialog';
 import { LegalHolidayImportDialog } from './LegalHolidayImportDialog';
 import { useProjectStore } from '../../store/projectStore';
+import { useUiStore } from '../../store/uiStore';
+import { NEAR_CRITICAL_MAX_THRESHOLD, NEAR_CRITICAL_MIN_THRESHOLD } from '../wbs/wbsColumns';
 
 const WEEKDAYS: { index: number; label: string }[] = [
   { index: 1, label: '周一' },
@@ -45,6 +47,9 @@ const DATE_INPUT_CLASS =
 
 export function ProjectSettingsDrawer({ open, onClose }: ProjectSettingsDrawerProps) {
   const project = useProjectStore((state) => state.project);
+  /** 近关键阈值（D-84 追加）：UI 展示偏好，写 uiStore 即时生效，不走 updateProject */
+  const nearCriticalThreshold = useUiStore((state) => state.nearCriticalThreshold);
+  const setNearCriticalThreshold = useUiStore((state) => state.setNearCriticalThreshold);
   const [holidayInput, setHolidayInput] = useState<ISODate>('');
   const [rangeStart, setRangeStart] = useState<ISODate>('');
   const [rangeEnd, setRangeEnd] = useState<ISODate>('');
@@ -209,6 +214,35 @@ export function ProjectSettingsDrawer({ open, onClose }: ProjectSettingsDrawerPr
               <span className="block text-sm font-medium text-slate-700">每日工时</span>
               <p className="mt-1 text-sm text-slate-600" data-testid="settings-hours-per-day">
                 {project.calendar.hoursPerDay}
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="near-critical-threshold"
+                className="block text-sm font-medium text-slate-700"
+              >
+                近关键阈值（工作日）
+              </label>
+              <input
+                id="near-critical-threshold"
+                type="number"
+                min={NEAR_CRITICAL_MIN_THRESHOLD}
+                max={NEAR_CRITICAL_MAX_THRESHOLD}
+                step={1}
+                className="mt-1 w-24 rounded border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                value={nearCriticalThreshold}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  if (event.target.value === '' || !Number.isFinite(parsed)) return;
+                  setNearCriticalThreshold(parsed);
+                }}
+                data-testid="near-critical-threshold"
+              />
+              <p className="mt-1 text-xs text-slate-500" data-testid="near-critical-hint">
+                总浮时不超过该值的非关键任务按「近关键」橙色提示（WBS 总浮时列数值与甘特条
+                橙描边，见图例），延迟传导风险高。改动即时生效，仅保存在本机（展示偏好，
+                不写入项目数据）。
               </p>
             </div>
 

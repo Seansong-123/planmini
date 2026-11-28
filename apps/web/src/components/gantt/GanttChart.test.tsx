@@ -112,7 +112,7 @@ describe('GanttChart 标准算例渲染（M4-2/M4-3）', () => {
     expect(useProjectStore.getState().selectedTaskId).toBe('t3');
   });
 
-  it('图例包含普通任务/关键任务/里程碑/摘要', async () => {
+  it('图例包含普通任务/关键任务/里程碑/摘要/近关键（浮时≤N，阈值联动，D-84）', async () => {
     await seedAndLoad(STANDARD);
     render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
     await screen.findByTestId('gantt-legend');
@@ -120,6 +120,15 @@ describe('GanttChart 标准算例渲染（M4-2/M4-3）', () => {
     expect(screen.getByTestId('gantt-legend-critical').textContent).toContain('关键任务');
     expect(screen.getByTestId('gantt-legend-milestone').textContent).toContain('里程碑');
     expect(screen.getByTestId('gantt-legend-summary').textContent).toContain('摘要');
+    // 近关键图例：默认阈值 5，标注当前阈值
+    expect(screen.getByTestId('gantt-legend-near-critical').textContent).toContain(
+      '近关键（浮时≤5）',
+    );
+    // 阈值修改即时反映到图例文案
+    act(() => useUiStore.getState().setNearCriticalThreshold(6));
+    expect(screen.getByTestId('gantt-legend-near-critical').textContent).toContain(
+      '近关键（浮时≤6）',
+    );
   });
 });
 

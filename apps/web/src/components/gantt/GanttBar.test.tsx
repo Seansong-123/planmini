@@ -2,9 +2,10 @@
  * 任务条/摘要/里程碑/进度测试（12.5 M4-2）。
  * 坐标断言用 style/SVG 属性而非像素截图（执行纪律）。
  */
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { makeScheduled } from '../../test-helpers/scheduled';
+import { resetUiStoreForTests, useUiStore } from '../../store/uiStore';
 import { buildTimeline, viewportRange } from './timeline';
 import { GanttBar } from './GanttBar';
 import { GanttRow } from './GanttRow';
@@ -17,6 +18,11 @@ const RGB_NORMAL = 'rgb(47, 107, 255)';
 const RGB_CRITICAL = 'rgb(229, 72, 77)';
 const RGB_SELECTED_BORDER = 'rgb(29, 78, 216)';
 const RGB_MILESTONE = 'rgb(55, 65, 81)';
+const RGB_NEAR_CRITICAL_STROKE = 'rgb(245, 158, 11)'; // #F59E0B 橙描边（D-84）
+
+beforeEach(() => {
+  resetUiStoreForTests();
+});
 
 describe('GanttBar 普通任务条', () => {
   it('颜色 #2F6BFF、圆角 3px、高 18px、x/宽与日期一致', () => {
@@ -564,5 +570,92 @@ describe('GanttBar 进度拖拽热区（D-76）', () => {
       />,
     );
     expect(screen.getByTestId('gantt-progress-t1').style.width).toBe('40%');
+  });
+});
+
+describe('GanttBar 近关键橙描边（D-84 追加）', () => {
+  /** 近关键 = 非关键且 0 < totalFloat ≤ 阈值（默认 5，uiStore 可改即时生效） */
+  it('非关键且浮时 ≤ 阈值：任务条渲染橙描边标记（1.5px #F59E0B）', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ id: 'nc1', totalFloat: 3 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    const marker = screen.getByTestId('near-critical-marker-nc1');
+    expect(marker.style.border).toContain('1.5px');
+    expect(marker.style.border).toContain(RGB_NEAR_CRITICAL_STROKE);
+    // 标记是装饰层，不截获拖拽热区
+    expect(marker.className).toContain('pointer-events-none');
+  });
+
+  it('关键任务（float=0）与浮时 > 阈值的任务不渲染橙描边', () => {
+    const { unmount } = render(
+      <GanttBar
+        task={makeScheduled({ id: 'c9', totalFloat: 0, isCritical: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    expect(screen.queryByTestId('near-critical-marker-c9')).toBeNull();
+    unmount();
+    render(
+      <GanttBar
+        task={makeScheduled({ id: 'f9', totalFloat: 9 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    expect(screen.queryByTestId('near-critical-marker-f9')).toBeNull();
+  });
+
+  it('阈值修改即时生效：float=6 默认不描边，阈值改 6 后描边', () => {
+    const props = {
+      task: makeScheduled({ id: 'f6', totalFloat: 6 }),
+      timeline,
+      selected: false,
+      criticalVisible: true as const,
+    };
+    const { rerender } = render(<GanttBar {...props} />);
+    expect(screen.queryByTestId('near-critical-marker-f6')).toBeNull();
+    act(() => useUiStore.getState().setNearCriticalThreshold(6));
+    rerender(<GanttBar {...props} />);
+    expect(screen.getByTestId('near-critical-marker-f6')).toBeTruthy();
+  });
+
+  it('摘要括号条与里程碑菱形不渲染橙描边（近关键只作用于任务条）', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({
+          id: 's1',
+          isSummary: true,
+          childIds: ['c1'],
+          totalFloat: 3,
+        })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    expect(screen.queryByTestId('near-critical-marker-s1')).toBeNull();
+    const { unmount } = render(
+      <GanttBar
+        task={makeScheduled({
+          id: 'm1',
+          type: 'milestone',
+          duration: 0,
+          totalFloat: 3,
+        })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    expect(screen.queryByTestId('near-critical-marker-m1')).toBeNull();
+    unmount();
   });
 });
