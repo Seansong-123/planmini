@@ -12,6 +12,9 @@ import type { EditableField, EditingCell } from '../../store/uiStore';
 import { WbsCellEditor } from './WbsCellEditor';
 import { WBS_COLUMNS, WBS_ROW_HEIGHT, type WbsColumnField } from './wbsColumns';
 
+/** 当前生效列宽（UI 偏好，D-70 列宽拖拽），field → px */
+export type ColumnWidthLookup = (field: WbsColumnField) => number;
+
 const TYPE_LABEL = { task: '任务', milestone: '里程碑' } as const;
 /** 手动重点关注星标颜色（需求变更 2 / D-68：橙色，可点击整格切换） */
 const FLAG_STAR_COLOR = '#F59E0B';
@@ -36,6 +39,8 @@ interface WbsRowProps {
   selected: boolean;
   dependencies: Dependency[];
   wbsByTaskId: Map<string, string>;
+  /** 当前生效列宽（D-70 列宽拖拽） */
+  columnWidth: ColumnWidthLookup;
   /** 关键路径开关关闭时隐藏红点 */
   criticalVisible: boolean;
   editingCell: EditingCell | null;
@@ -122,6 +127,7 @@ export function WbsRow({
   selected,
   dependencies,
   wbsByTaskId,
+  columnWidth,
   criticalVisible,
   editingCell,
   draggable,
@@ -281,9 +287,10 @@ export function WbsRow({
       style={{ height: WBS_ROW_HEIGHT, minWidth: 0, ...dropStyle, ...style }}
     >
       {WBS_COLUMNS.map((col) => {
-        if (col.field === 'name') return renderNameCell(col.width);
-        if (col.field === 'critical') return renderCriticalCell(col.width);
-        return renderPlainCell(col.field, col.width);
+        const width = columnWidth(col.field);
+        if (col.field === 'name') return renderNameCell(width);
+        if (col.field === 'critical') return renderCriticalCell(width);
+        return renderPlainCell(col.field, width);
       })}
     </div>
   );

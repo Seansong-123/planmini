@@ -9,7 +9,10 @@ import {
   PANEL_MAX_WIDTH,
   PANEL_MIN_WIDTH,
 } from '../components/layout/layoutConstants';
+import type { WbsColumnField } from '../components/wbs/wbsColumns';
+import { clampColumnWidth, defaultColumnWidth } from '../components/wbs/wbsColumns';
 import type { GanttZoom } from '../lib/ganttZoom';
+import { loadColumnWidths, saveColumnWidths } from '../lib/columnWidthStorage';
 
 /** 行内可编辑字段（与 wbsColumns 的 editable 标记配合；start/finish 为需求变更 1 / D-67 新增） */
 export type EditableField =
@@ -46,11 +49,19 @@ interface UiStoreState {
   detailTaskId: string | null;
   /** 当前选中的依赖箭头 ID（null = 无；Delete 删除依赖用） */
   selectedDependencyId: string | null;
+  /** WBS 列宽（UI 偏好，localStorage 持久化，D-70；不进撤销历史） */
+  columnWidths: Record<WbsColumnField, number>;
   beginEdit(cell: EditingCell): void;
   endEdit(): void;
   toggleShowCritical(): void;
   setZoomLevel(zoom: GanttZoom): void;
   setLeftPanelWidth(width: number): void;
+  /** 拖拽中实时预览列宽（钳制到最小/最大）；松手时调用 saveColumnWidths 落盘 */
+  setColumnWidth(field: WbsColumnField, width: number): void;
+  /** 双击分隔线恢复该列默认宽度并落盘 */
+  resetColumnWidth(field: WbsColumnField): void;
+  /** 把当前列宽写入 localStorage（拖拽松手时调用） */
+  persistColumnWidths(): void;
   /** 打开任务详情抽屉 */
   openTaskDetail(taskId: string): void;
   closeTaskDetail(): void;
@@ -71,6 +82,7 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   leftPanelWidth: PANEL_DEFAULT_WIDTH,
   detailTaskId: null,
   selectedDependencyId: null,
+  columnWidths: loadColumnWidths(),
 
   beginEdit: (cell) => set({ editingCell: cell }),
   endEdit: () => set({ editingCell: null }),
@@ -80,6 +92,20 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   setZoomLevel: (zoom) => set({ zoomLevel: zoom }),
 
   setLeftPanelWidth: (width) => set({ leftPanelWidth: clampPanelWidth(width) }),
+
+  setColumnWidth: (field, width) =>
+    set((state) => ({
+      columnWidths: { ...state.columnWidths, [field]: clampColumnWidth(field, width) },
+    })),
+
+  resetColumnWidth: (field) => {
+    set((state) => ({
+      columnWidths: { ...state.columnWidths, [field]: defaultColumnWidth(field) },
+    }));
+    saveColumnWidths(useUiStore.getState().columnWidths);
+  },
+
+  persistColumnWidths: () => saveColumnWidths(useUiStore.getState().columnWidths),
 
   openTaskDetail: (taskId) => set({ detailTaskId: taskId }),
 
@@ -105,7 +131,7 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   },
 }));
 
-/** 测试用：重置 UI store */
+/** 测试用：重置 UI store（列宽重新读 localStorage，模拟刷新后重挂载） */
 export function resetUiStoreForTests(): void {
   useUiStore.setState({
     editingCell: null,
@@ -115,5 +141,6 @@ export function resetUiStoreForTests(): void {
     leftPanelWidth: PANEL_DEFAULT_WIDTH,
     detailTaskId: null,
     selectedDependencyId: null,
+    columnWidths: loadColumnWidths(),
   });
 }

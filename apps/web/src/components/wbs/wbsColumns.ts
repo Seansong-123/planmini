@@ -75,7 +75,7 @@ export const WBS_COLUMNS: WbsColumnMeta[] = [
   { field: 'notes', label: '备注', width: 160, editableOnSummary: false, editableOnLeaf: true },
 ];
 
-/** 表格最小宽度 = 各列宽之和（主文档列宽合计恰为 1280） */
+/** 表格最小宽度 = 各列宽之和（主文档列宽合计恰为 1280；默认列宽下的值，实际宽度见 uiStore.columnWidths） */
 export const WBS_TABLE_MIN_WIDTH = WBS_COLUMNS.reduce((sum, col) => sum + col.width, 0);
 
 export const WBS_ROW_HEIGHT = 32;
@@ -85,3 +85,45 @@ export const WBS_ROW_HEIGHT = 32;
  * WBS 表头必须与甘特表头等高（D-43）。
  */
 export const WBS_HEADER_HEIGHT = 56;
+
+/**
+ * 列宽拖拽调整（需求变更 4 / D-70）。
+ * 每列最小宽度：文本列（名称/前置/备注）≥80px，窄列 ≥40px，
+ * 日期列 ≥64px 保证 YYYY-MM-DD 完整可读；上限统一 600px。
+ * 主文档 2.3.1 的列宽为默认值与双击恢复的基准。
+ */
+const TEXT_COLUMN_MIN_WIDTH = 80;
+const NARROW_COLUMN_MIN_WIDTH = 40;
+const DATE_COLUMN_MIN_WIDTH = 64;
+export const WBS_COLUMN_MAX_WIDTH = 600;
+
+const WBS_COLUMN_MIN_WIDTHS: Record<WbsColumnField, number> = {
+  wbs: NARROW_COLUMN_MIN_WIDTH,
+  name: TEXT_COLUMN_MIN_WIDTH,
+  type: NARROW_COLUMN_MIN_WIDTH,
+  duration: NARROW_COLUMN_MIN_WIDTH,
+  start: DATE_COLUMN_MIN_WIDTH,
+  finish: DATE_COLUMN_MIN_WIDTH,
+  predecessors: TEXT_COLUMN_MIN_WIDTH,
+  owner: NARROW_COLUMN_MIN_WIDTH,
+  progress: NARROW_COLUMN_MIN_WIDTH,
+  critical: NARROW_COLUMN_MIN_WIDTH,
+  notes: TEXT_COLUMN_MIN_WIDTH,
+};
+
+export function defaultColumnWidth(field: WbsColumnField): number {
+  const col = WBS_COLUMNS.find((c) => c.field === field);
+  return col?.width ?? NARROW_COLUMN_MIN_WIDTH;
+}
+
+export function clampColumnWidth(field: WbsColumnField, width: number): number {
+  const min = WBS_COLUMN_MIN_WIDTHS[field];
+  return Math.min(Math.max(Math.round(width), min), WBS_COLUMN_MAX_WIDTH);
+}
+
+export function defaultColumnWidths(): Record<WbsColumnField, number> {
+  return Object.fromEntries(WBS_COLUMNS.map((col) => [col.field, col.width])) as Record<
+    WbsColumnField,
+    number
+  >;
+}

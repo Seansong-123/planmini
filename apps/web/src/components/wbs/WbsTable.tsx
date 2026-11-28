@@ -1,12 +1,13 @@
 /**
  * WBS 树表（主文档 2.3 / 12.4 M3-1/M3-3）。
  * 11 列、行高 32px、表头吸顶、@tanstack/react-virtual 虚拟滚动、拖拽排序（插入线）。
- * WBS/开始/完成/关键列只读自 schedule 结果，不读持久化字段。
+ * 列宽可拖拽调整（需求变更 4 / D-70）：列头右缘分隔线拖拽 + 双击恢复默认，
+ * localStorage 持久化（UI 偏好，不进撤销历史）。
  * M4：外层可传入 scrollRef，供左右面板滚动同步（GanttChart）使用。
  */
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import type { DragEvent, RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DragEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
 import type { Dependency } from '@planmini/core';
 import { computeDropPosition, type DropPosition } from '../../lib/taskTreeOps';
 import { computeVisibleRows } from '../../lib/wbsRows';
@@ -26,6 +27,12 @@ const EMPTY_DEPENDENCIES: Dependency[] = [];
 interface DropTarget {
   taskId: string;
   position: DropPosition;
+}
+
+interface ColumnResizeState {
+  field: (typeof WBS_COLUMNS)[number]['field'];
+  startX: number;
+  startWidth: number;
 }
 
 export interface WbsTableProps {
@@ -50,6 +57,10 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const beginEdit = useUiStore((state) => state.beginEdit);
   const endEdit = useUiStore((state) => state.endEdit);
   const showCritical = useUiStore((state) => state.showCritical);
+  const columnWidths = useUiStore((state) => state.columnWidths);
+  const setColumnWidth = useUiStore((state) => state.setColumnWidth);
+  const resetColumnWidth = useUiStore((state) => state.resetColumnWidth);
+  const persistColumnWidths = useUiStore((state) => state.persistColumnWidths);
   const { commit } = useWbsEditing();
   const structure = useWbsStructure();
   const fallbackRef = useRef<HTMLDivElement | null>(null);
@@ -58,6 +69,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const [dragSourceId, setDragSourceId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [columnResize, setColumnResize] = useState<ColumnResizeState | null>(null);
 
   const rows = useMemo(() => (schedule ? computeVisibleRows(schedule.tasks) : []), [schedule]);
   const wbsByTaskId = useMemo(() => {
@@ -65,6 +77,50 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
     for (const task of schedule?.tasks ?? []) map.set(task.id, task.wbs);
     return map;
   }, [schedule]);
+
+  /** 当前生效列宽查找（D-70） */
+  const columnWidth = useCallback(
+    (field: ColumnResizeState['field']): number => columnWidths[field],
+    [columnWidths],
+  );
+  /** 实际表宽 = 当前各列宽之和（拖拽中随预览变化，超出面板出现横向滚动） */
+  const tableWidth = useMemo(
+    () => WBS_COLUMNS.reduce((sum, col) => sum + columnWidths[col.field], 0),
+    [columnWidths],
+  );
+
+  // 列宽拖拽（D-70）：mousemove 实时预览（store 内钳制），mouseup 落盘；
+  // 拖拽期间 user-select:none 防止选中文字，与行内编辑互不影响（热区只在列头边缘）
+  useEffect(() => {
+    if (!columnResize) return;
+    const { field, startX, startWidth } = columnResize;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = 'none';
+    const onMove = (event: MouseEvent): void => {
+      setColumnWidth(field, startWidth + (event.clientX - startX));
+    };
+    const onUp = (): void => {
+      document.body.style.userSelect = previousUserSelect;
+      persistColumnWidths();
+      setColumnResize(null);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      document.body.style.userSelect = previousUserSelect;
+    };
+  }, [columnResize, persistColumnWidths, setColumnWidth]);
+
+  const beginColumnResize = useCallback(
+    (field: ColumnResizeState['field'], event: ReactMouseEvent<HTMLDivElement>): void => {
+      event.preventDefault();
+      event.stopPropagation();
+      setColumnResize({ field, startX: event.clientX, startWidth: columnWidths[field] });
+    },
+    [columnWidths],
+  );
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -138,7 +194,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
         aria-label="WBS 任务列表"
         data-testid="wbs-scroll"
       >
-        <div style={{ width: WBS_TABLE_MIN_WIDTH }}>
+        <div style={{ width: tableWidth }}>
           <div
             data-testid="wbs-header"
             className="sticky top-0 z-10 flex items-center border-b border-slate-200 bg-slate-100 text-xs font-medium text-slate-600"
@@ -148,11 +204,22 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
               <div
                 key={col.field}
                 data-testid="wbs-header-cell"
-                className="overflow-hidden px-2"
-                style={{ width: col.width, flex: '0 0 auto' }}
+                className="relative overflow-hidden px-2"
+                style={{ width: columnWidth(col.field), flex: '0 0 auto' }}
                 title={col.hint}
               >
                 <span className="block truncate">{col.label}</span>
+                {/* 列宽拖拽分隔线（需求变更 4 / D-70）：右缘 6px 热区；双击恢复默认 */}
+                <div
+                  data-testid={`column-resizer-${col.field}`}
+                  className="absolute top-0 z-10 h-full w-1.5 cursor-col-resize hover:bg-blue-200"
+                  style={{ right: -3 }}
+                  onMouseDown={(event) => beginColumnResize(col.field, event)}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    resetColumnWidth(col.field);
+                  }}
+                />
               </div>
             ))}
           </div>
@@ -169,6 +236,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                   selected={task.id === selectedTaskId}
                   dependencies={dependencies}
                   wbsByTaskId={wbsByTaskId}
+                  columnWidth={columnWidth}
                   criticalVisible={showCritical}
                   editingCell={editingCell}
                   draggable={!editingCell}
