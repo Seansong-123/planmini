@@ -78,3 +78,19 @@
   新建项目+加任务 → 刷新持久（扩展 origin IndexedDB）全过；
   产物断言测试 scripts/build-extension.test.ts 入 verify:excel；
   文档 docs/EXTENSION.md + README 日常使用节
+
+## OPT-6 本地 .mpp 转换器（2026-11-28 用户拍板，D-80）
+- [x] sidecar（apps/sidecar-mpp/）：JDK HttpServer 127.0.0.1:8377，/health + /convert，
+  MPXJ 16.11.0 → PlanMiniFile JSON 映射（父子树/工期/依赖/约束/日历/进度），importReport；
+  仅本机回环、无写盘、日志无任务内容、CORS + OPTIONS 预检、20MB 上限
+- [x] 转换器包脚本 scripts/fetch-mpp-converter.py：Adoptium 便携 JDK 17（不装系统 Java）
+  + Maven Central 递归拉 mpxj 及传递依赖（parent 链/属性插值/BOM import）+
+  javac 编译 thin jar + .command/.bat 启动脚本 + /health 自检，幂等（pnpm fetch:mpp）
+- [x] 前端集成：mppBridge.ts + MppConvertFlow（在线自动转换→报告→创建新项目；
+  离线引导面板 + 轮询上线自动继续），ImportWizard .mpp 不再拒绝（D-80）
+- [x] 扩展：manifest host_permissions 加本机转换器 origin（唯一放行项），
+  断言库改白名单制，build:extension + verify:extension 全过
+- [x] 验证：verify-mpp-converter.py round-trip 35 项断言全绿（含真实 MS Project
+  二进制样本冒烟）+ verify-mpp-web.ts Playwright 全流程（选 .mpp→报告→新项目 8 行）
+- [x] 文档：docs/MPP-CONVERTER.md（安装/启动/Windows/安全/排障）、README、
+  EXTENSION.md、DECISIONS D-80、验收报告 docs/reports/OPT-6-verify.txt
