@@ -8,3 +8,5 @@ docs
 *.txt
 test-results
 playwright-report
+scripts/verify-mpp-converter.py
+apps/sidecar-mpp

@@ -135,8 +135,8 @@ function requireHostPermissions(m: Record<string, unknown>): string[] {
   for (const pattern of list) {
     if (!allowed.includes(pattern)) {
       throw new ManifestError(
-        `manifest.host_permissions 含白名单外条目：${pattern}`
-          + '（D-80 仅允许本地 .mpp 转换器 http://127.0.0.1:8377/*）',
+        `manifest.host_permissions 含白名单外条目：${pattern}` +
+          '（D-80 仅允许本地 .mpp 转换器 http://127.0.0.1:8377/*）',
       );
     }
   }

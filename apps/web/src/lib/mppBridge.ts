@@ -127,20 +127,23 @@ function isErrorBody(value: unknown): value is { error: string; detail: string }
 }
 
 function isReportWarning(value: unknown): value is MppReportWarning {
-  return isRecord(value) && typeof value['code'] === 'string'
-    && typeof value['message'] === 'string';
+  return (
+    isRecord(value) && typeof value['code'] === 'string' && typeof value['message'] === 'string'
+  );
 }
 
 function isReport(value: unknown): value is MppImportReport {
   if (!isRecord(value)) return false;
   const warnings = value['warnings'];
-  return typeof value['mpxjVersion'] === 'string'
-    && typeof value['taskCount'] === 'number'
-    && typeof value['milestoneCount'] === 'number'
-    && typeof value['dependencyCount'] === 'number'
-    && Array.isArray(warnings)
-    && warnings.every(isReportWarning)
-    && Array.isArray(value['ignored']);
+  return (
+    typeof value['mpxjVersion'] === 'string' &&
+    typeof value['taskCount'] === 'number' &&
+    typeof value['milestoneCount'] === 'number' &&
+    typeof value['dependencyCount'] === 'number' &&
+    Array.isArray(warnings) &&
+    warnings.every(isReportWarning) &&
+    Array.isArray(value['ignored'])
+  );
 }
 
 function isConversionBody(value: unknown): value is { importReport: MppImportReport } {

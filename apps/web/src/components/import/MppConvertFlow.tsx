@@ -35,7 +35,6 @@ export function MppConvertFlow({ file, onImport, onCancel }: MppConvertFlowProps
   useEffect(() => {
     void startConvert();
     // 仅首次挂载执行一次（file 变化时 ImportWizard 会整体重挂本组件）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** 探测 → 在线即转换；离线进入引导面板 */
@@ -129,7 +128,14 @@ export function MppConvertFlow({ file, onImport, onCancel }: MppConvertFlowProps
 }
 
 /** 转换成功：importReport 原样展示 + 创建新项目 */
-function ReadyPanel({ report, mpxjVersion, fileName, creating, onCreate, onCancel }: {
+function ReadyPanel({
+  report,
+  mpxjVersion,
+  fileName,
+  creating,
+  onCreate,
+  onCancel,
+}: {
   report: MppImportReport;
   mpxjVersion: string;
   fileName: string;
@@ -156,7 +162,8 @@ function ReadyPanel({ report, mpxjVersion, fileName, creating, onCreate, onCance
           <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-slate-600">
             {report.warnings.slice(0, 20).map((warning, index) => (
               <li key={index}>
-                {warning.source ? `[${warning.source}] ` : ''}{warning.message}
+                {warning.source ? `[${warning.source}] ` : ''}
+                {warning.message}
               </li>
             ))}
           </ul>
@@ -166,7 +173,9 @@ function ReadyPanel({ report, mpxjVersion, fileName, creating, onCreate, onCance
         <div className="rounded border border-slate-200 bg-slate-50 p-3" data-testid="mpp-ignored">
           <h4 className="text-sm font-medium text-slate-800">未导入内容</h4>
           <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-slate-500">
-            {report.ignored.map((item, index) => <li key={index}>{item}</li>)}
+            {report.ignored.map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -174,13 +183,23 @@ function ReadyPanel({ report, mpxjVersion, fileName, creating, onCreate, onCance
         导入为新项目，不覆盖现有项目；日期由 PlanMini 按依赖重算。转换全程在本机完成，数据不出本机。
       </p>
       <div className="flex justify-end gap-3">
-        <button type="button" className="rounded border border-slate-300 px-4 py-2 text-sm
-          text-slate-600 hover:bg-slate-100" onClick={onCancel} data-testid="mpp-cancel">
+        <button
+          type="button"
+          className="rounded border border-slate-300 px-4 py-2 text-sm
+          text-slate-600 hover:bg-slate-100"
+          onClick={onCancel}
+          data-testid="mpp-cancel"
+        >
           取消
         </button>
-        <button type="button" className="rounded bg-blue-600 px-4 py-2 text-sm font-medium
+        <button
+          type="button"
+          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium
           text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={onCreate} disabled={creating} data-testid="mpp-create">
+          onClick={onCreate}
+          disabled={creating}
+          data-testid="mpp-create"
+        >
           {creating ? '创建中…' : '创建新项目'}
         </button>
       </div>
@@ -189,7 +208,13 @@ function ReadyPanel({ report, mpxjVersion, fileName, creating, onCreate, onCance
 }
 
 /** sidecar 未运行：安装/启动引导 + 轮询重试 */
-function SetupPanel({ waiting, error, onRetry, onRestart, onCancel }: {
+function SetupPanel({
+  waiting,
+  error,
+  onRetry,
+  onRestart,
+  onCancel,
+}: {
   waiting: boolean;
   error: string | null;
   onRetry(): void;
@@ -211,8 +236,8 @@ function SetupPanel({ waiting, error, onRetry, onRestart, onCancel }: {
   return (
     <div className="mt-4 space-y-4" data-testid="mpp-setup">
       <p className="text-sm text-slate-700">
-        检测到 <span className="font-medium">.mpp</span> 文件需要本地转换器（一次性安装，
-        约 50–200MB）。转换器运行在本机 127.0.0.1:8377，
+        检测到 <span className="font-medium">.mpp</span> 文件需要本地转换器（一次性安装， 约
+        50–200MB）。转换器运行在本机 127.0.0.1:8377，
         <span className="font-medium">数据不出本机</span>。
       </p>
       <ol className="list-inside list-decimal space-y-2 text-sm text-slate-600">
@@ -226,8 +251,12 @@ function SetupPanel({ waiting, error, onRetry, onRestart, onCancel }: {
         <li>
           启动：双击
           <code className="mx-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs">{launchCommand}</code>
-          <button type="button" className="ml-2 text-xs text-blue-600 hover:underline"
-            onClick={() => void copyCommand()} data-testid="mpp-copy-command">
+          <button
+            type="button"
+            className="ml-2 text-xs text-blue-600 hover:underline"
+            onClick={() => void copyCommand()}
+            data-testid="mpp-copy-command"
+          >
             {copied ? '已复制' : '复制启动命令'}
           </button>
         </li>
@@ -244,18 +273,32 @@ function SetupPanel({ waiting, error, onRetry, onRestart, onCancel }: {
         </p>
       ) : null}
       <div className="flex justify-end gap-3">
-        <button type="button" className="rounded border border-slate-300 px-4 py-2 text-sm
-          text-slate-600 hover:bg-slate-100" onClick={onCancel} data-testid="mpp-cancel">
+        <button
+          type="button"
+          className="rounded border border-slate-300 px-4 py-2 text-sm
+          text-slate-600 hover:bg-slate-100"
+          onClick={onCancel}
+          data-testid="mpp-cancel"
+        >
           取消
         </button>
-        <button type="button" className="rounded border border-blue-300 px-4 py-2 text-sm
+        <button
+          type="button"
+          className="rounded border border-blue-300 px-4 py-2 text-sm
           text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={onRestart} data-testid="mpp-recheck">
+          onClick={onRestart}
+          data-testid="mpp-recheck"
+        >
           重新检测
         </button>
-        <button type="button" className="rounded bg-blue-600 px-4 py-2 text-sm font-medium
+        <button
+          type="button"
+          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium
           text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={onRetry} disabled={waiting} data-testid="mpp-retry">
+          onClick={onRetry}
+          disabled={waiting}
+          data-testid="mpp-retry"
+        >
           {waiting ? '等待上线…' : '启动转换器后重试'}
         </button>
       </div>

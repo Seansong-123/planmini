@@ -22,7 +22,10 @@
     "build:extension": "node scripts/build-extension.ts",
     "verify:extension": "node scripts/verify-extension.ts",
     "format": "prettier --write .",
-    "perf": "node scripts/perf-benchmark.ts"
+    "perf": "node scripts/perf-benchmark.ts",
+    "fetch:mpp": "python3 scripts/fetch-mpp-converter.py",
+    "verify:mpp": "python3 scripts/verify-mpp-converter.py",
+    "verify:mpp-web": "node scripts/verify-mpp-web.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",

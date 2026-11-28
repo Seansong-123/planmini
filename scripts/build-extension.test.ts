@@ -107,10 +107,12 @@ describe('manifest 结构守卫', () => {
       parseManifest(JSON.stringify({ ...base, host_permissions: ['https://*/*'] })),
     ).toThrow(/host_permissions 含白名单外条目/);
     expect(() =>
-      parseManifest(JSON.stringify({
-        ...base,
-        host_permissions: ['http://127.0.0.1:8377/*', 'https://evil.example/*'],
-      })),
+      parseManifest(
+        JSON.stringify({
+          ...base,
+          host_permissions: ['http://127.0.0.1:8377/*', 'https://evil.example/*'],
+        }),
+      ),
     ).toThrow(/host_permissions 含白名单外条目/);
   });
 

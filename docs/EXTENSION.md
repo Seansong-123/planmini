@@ -55,6 +55,20 @@ background.service_worker=background.js、action 无 default_popup）、文件�
   扩展里的项目；重要项目定期「导出 JSON」备份；
 - 导出 Excel / JSON / 甘特图 PNG 在扩展里同样可用（下载到本地文件）。
 
+## 在扩展里导入 .mpp（D-80）
+
+扩展版同样支持一键导入 .mpp，前提是本机转换器已安装并在运行（与网页版共用同一个）：
+
+1. 安装（一次性，macOS）：仓库根目录 `python3 scripts/fetch-mpp-converter.py`；
+   Windows 步骤见 `docs/MPP-CONVERTER.md`；
+2. 双击 `.local/mpp-converter/启动转换器.command`（Windows 是 `启动转换器.bat`）启动；
+3. 扩展里「导入项目」→ 选择 .mpp → 自动转换 → 确认导入报告 → 创建新项目；
+4. 转换器没启动时向导会给出指引面板，启动后点「启动转换器后重试」即可。
+
+安全说明：manifest 为此新增的唯一权限是 `host_permissions:
+http://127.0.0.1:8377/*`（本机回环，打包断言白名单钉死，不允许其他主机权限）；
+转换全程在本机内存完成，数据不出本机。
+
 ## 更新流程
 
 1. Mac 上重新 `pnpm build:extension`；
