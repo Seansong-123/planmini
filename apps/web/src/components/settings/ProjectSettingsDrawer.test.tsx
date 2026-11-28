@@ -98,3 +98,177 @@ describe('ProjectSettingsDrawer', () => {
     expect(store().schedule?.tasks[0]?.finish).toBe('2026-01-06');
   });
 });
+
+describe('ProjectSettingsDrawer 按范围添加节假日（D-81）', () => {
+  it('展开闭区间为逐日并升序合并，一次添加一条历史可撤销', () => {
+    const store = () => useProjectStore.getState();
+    expect(store().canUndo).toBe(false);
+    renderDrawer();
+    fireEvent.change(screen.getByTestId('holiday-range-start'), {
+      target: { value: '2026-01-08' },
+    });
+    fireEvent.change(screen.getByTestId('holiday-range-end'), { target: { value: '2026-01-12' } });
+    fireEvent.click(screen.getByTestId('holiday-range-add'));
+    expect(store().project?.calendar.holidays).toEqual([
+      '2026-01-08',
+      '2026-01-09',
+      '2026-01-10',
+      '2026-01-11',
+      '2026-01-12',
+    ]);
+    // 一步撤销回到空列表，证明 5 天只产生一条历史
+    store().undo();
+    expect(store().project?.calendar.holidays).toEqual([]);
+    expect(store().canUndo).toBe(false);
+  });
+
+  it('过滤已存在日期，重复的不重复添加', () => {
+    const store = () => useProjectStore.getState();
+    store().updateProject((draft) => {
+      draft.calendar.holidays = ['2026-01-09'];
+    }, '预置节假日');
+    renderDrawer();
+    fireEvent.change(screen.getByTestId('holiday-range-start'), {
+      target: { value: '2026-01-08' },
+    });
+    fireEvent.change(screen.getByTestId('holiday-range-end'), { target: { value: '2026-01-10' } });
+    fireEvent.click(screen.getByTestId('holiday-range-add'));
+    expect(store().project?.calendar.holidays).toEqual(['2026-01-08', '2026-01-09', '2026-01-10']);
+  });
+
+  it('跨年区间允许且整体升序', () => {
+    const store = () => useProjectStore.getState();
+    renderDrawer();
+    fireEvent.change(screen.getByTestId('holiday-range-start'), {
+      target: { value: '2026-12-30' },
+    });
+    fireEvent.change(screen.getByTestId('holiday-range-end'), { target: { value: '2027-01-02' } });
+    fireEvent.click(screen.getByTestId('holiday-range-add'));
+    expect(store().project?.calendar.holidays).toEqual([
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+    ]);
+  });
+
+  it('结束早于开始：红框拦截、按钮禁用、不写入不产历史', () => {
+    const store = () => useProjectStore.getState();
+    renderDrawer();
+    fireEvent.change(screen.getByTestId('holiday-range-start'), {
+      target: { value: '2026-03-05' },
+    });
+    fireEvent.change(screen.getByTestId('holiday-range-end'), { target: { value: '2026-03-01' } });
+    expect((screen.getByTestId('holiday-range-end') as HTMLInputElement).className).toContain(
+      'border-red-500',
+    );
+    expect(screen.getByTestId('holiday-range-error').textContent).toContain('结束日期早于开始日期');
+    const addButton = screen.getByTestId('holiday-range-add') as HTMLButtonElement;
+    expect(addButton.disabled).toBe(true);
+    fireEvent.click(addButton);
+    expect(store().project?.calendar.holidays).toEqual([]);
+    expect(store().canUndo).toBe(false);
+  });
+
+  it('区间超过 60 天：先弹确认，取消不写入，确认后一次写入可撤销', () => {
+    const store = () => useProjectStore.getState();
+    renderDrawer();
+    // 2026-01-01 ~ 2026-03-15 = 31 + 28 + 15 = 74 天
+    fireEvent.change(screen.getByTestId('holiday-range-start'), {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.change(screen.getByTestId('holiday-range-end'), { target: { value: '2026-03-15' } });
+    fireEvent.click(screen.getByTestId('holiday-range-add'));
+    expect(screen.getByTestId('range-confirm-text').textContent).toContain('将添加 74 天');
+    expect(store().project?.calendar.holidays).toEqual([]);
+    fireEvent.click(screen.getByTestId('range-confirm-cancel'));
+    expect(screen.queryByTestId('range-confirm-text')).toBeNull();
+    expect(store().project?.calendar.holidays).toEqual([]);
+    expect(store().canUndo).toBe(false);
+    fireEvent.click(screen.getByTestId('holiday-range-add'));
+    fireEvent.click(screen.getByTestId('range-confirm-ok'));
+    expect(store().project?.calendar.holidays).toHaveLength(74);
+    expect(store().canUndo).toBe(true);
+    store().undo();
+    expect(store().project?.calendar.holidays).toEqual([]);
+    expect(store().canUndo).toBe(false);
+  });
+
+  it('区间全部已存在时不产生历史', () => {
+    const store = () => useProjectStore.getState();
+    store().updateProject((draft) => {
+      draft.calendar.holidays = ['2026-01-08', '2026-01-09'];
+    }, '预置节假日');
+    renderDrawer();
+    fireEvent.change(screen.getByTestId('holiday-range-start'), {
+      target: { value: '2026-01-08' },
+    });
+    fireEvent.change(screen.getByTestId('holiday-range-end'), { target: { value: '2026-01-09' } });
+    fireEvent.click(screen.getByTestId('holiday-range-add'));
+    // 若产生过历史，这里一步撤销只会弹出「无变化」条目而 holidays 仍为预置值
+    store().undo();
+    expect(store().project?.calendar.holidays).toEqual([]);
+    expect(store().canUndo).toBe(false);
+  });
+});
+
+describe('ProjectSettingsDrawer 带入法定节假日（D-81）', () => {
+  function openLegalDialog(): HTMLSelectElement {
+    fireEvent.click(screen.getByTestId('legal-holiday-button'));
+    return screen.getByTestId('legal-holiday-year') as HTMLSelectElement;
+  }
+
+  it('年份下拉列出已查证年份，确认后一次写入整年（一条历史可撤销）', () => {
+    const store = () => useProjectStore.getState();
+    expect(store().canUndo).toBe(false);
+    renderDrawer();
+    const select = openLegalDialog();
+    expect(Array.from(select.options).map((option) => option.value)).toEqual(['2026', '2027']);
+    expect(screen.getByTestId('legal-holiday-list').textContent).toContain('春节');
+    expect(screen.getByTestId('legal-holiday-count').textContent).toContain('将添加 33 个节假日');
+    fireEvent.click(screen.getByTestId('legal-holiday-confirm'));
+    const holidays = store().project?.calendar.holidays ?? [];
+    expect(holidays).toHaveLength(33);
+    expect(holidays[0]).toBe('2026-01-01');
+    expect(holidays[holidays.length - 1]).toBe('2026-10-07');
+    expect(store().canUndo).toBe(true);
+    store().undo();
+    expect(store().project?.calendar.holidays).toEqual([]);
+    expect(store().canUndo).toBe(false);
+  });
+
+  it('切换年份更新假期列表与新增数（2027 年含单日端午/中秋）', () => {
+    renderDrawer();
+    const select = openLegalDialog();
+    fireEvent.change(select, { target: { value: '2027' } });
+    expect(screen.getByTestId('legal-holiday-count').textContent).toContain('将添加 29 个节假日');
+    const listText = screen.getByTestId('legal-holiday-list').textContent;
+    expect(listText).toContain('端午节');
+    expect(listText).toContain('2027-06-09');
+  });
+
+  it('排除与现有节假日重复的日期，同一日期只保留一个', () => {
+    const store = () => useProjectStore.getState();
+    store().updateProject((draft) => {
+      draft.calendar.holidays = ['2026-01-01'];
+    }, '预置节假日');
+    renderDrawer();
+    openLegalDialog();
+    const countText = screen.getByTestId('legal-holiday-count').textContent ?? '';
+    expect(countText).toContain('将添加 32 个节假日');
+    expect(countText).toContain('1 个与现有节假日重复');
+    fireEvent.click(screen.getByTestId('legal-holiday-confirm'));
+    const holidays = store().project?.calendar.holidays ?? [];
+    expect(holidays).toHaveLength(33);
+    expect(holidays.filter((date) => date === '2026-01-01')).toHaveLength(1);
+  });
+
+  it('确认弹窗明确调休上班日边界说明', () => {
+    renderDrawer();
+    openLegalDialog();
+    const note = screen.getByTestId('legal-holiday-adjusted-note').textContent ?? '';
+    expect(note).toContain('暂不支持标记为工作日');
+    expect(note).toContain('2026-02-14');
+    expect(note).toContain('手动补齐工期');
+  });
+});
