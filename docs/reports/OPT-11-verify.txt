@@ -1,0 +1,97 @@
+OPT-11 验收报告（2026-11-28）
+需求：D-85 依赖写入路径全量审计 + 导出报错细化（用户实测：导出 Excel 报
+「导出失败：项目排期未通过校验或文件生成异常」，文案不区分原因、不指明任务）
+==============================================================
+
+一、结论
+--------
+① 依赖写入路径全量审计：DONE，发现并修复 2 个真缺口。
+   四个直接入口原本即全量校验（无缺口）：
+   · WBS 前置列文本输入   useWbsEditing.commitPredecessors → applyPredecessors ✓
+     （自依赖/摘要/重复/环/引用存在，D-83 教学式提示）
+   · 前置勾选面板         PredecessorCellEditor → 同一 commit 链 → applyPredecessors ✓
+   · 抽屉依赖区           TaskDependencySection.addPredecessor → validateNewDependency ✓
+     （环检测在位——M5-1 晚于 M5-3 已合流；改类型/改 lag/删除不改变拓扑，无需校验）
+   · 甘特拖拽建依赖       useLinkDrag.confirmLink → validateNewDependency ✓
+   两个间接入口有缺口（已修复，回归测试钉住）：
+   · 缺口 A 结构变更：降级/批量降级/新增子任务/拖拽移入/粘贴可把「带依赖的任务」
+     变成摘要任务 → 产生 core 拒绝的 SUMMARY_DEPENDENCY（疑似用户踩中路径）。
+     修复：summaryDependencyConflicts（dependencyOps 公共纯函数）+ useWbsStructure
+     五入口写入前守卫，整批拒绝 showNotice 提示冲突任务名，不写入不产历史。
+   · 缺口 B 文件导入：parseProjectFile 只做结构校验不校验依赖语义，手编 JSON 的
+     环/摘要端点/自依赖/重复依赖可直接入库。修复：validateDependencyGraph
+     （dependencyOps 公共纯函数，与 core validateProject 同口径）在 parseProjectFile
+     ID 重分配后整体拒绝（BAD_STRUCTURE + 中文原因含任务名）；
+     引用缺失沿用既有「静默丢弃」语义（既有测试钉住，未删改）；
+     顺带补 ImportWizard.handleMppImport 的 try/catch（原先抛错未捕获）。
+② 导出报错细化：DONE。scheduleErrors 非空时拦截导出并展示
+   「数据未通过排期校验，已阻止导出」+ 逐条明细（错误码中文化 + 涉及任务
+   「WBS 名称」，CYCLE 输出环链，data-testid=export-error-detail）；
+   文件生成异常单独文案「导出失败：文件生成异常，请重试」并透出底层
+   error.message（data-testid=export-generation-detail）。
+③ Schedule 错误现场可见性：DONE。store.scheduleErrors 此前无任何 UI 出口
+   （仅存储）；新增 ScheduleErrorBanner 挂载 ProjectEditorPage 顶部：
+   逐条明细 + 任务名可点击 selectTask 定位选中（成本 <30 行，已实现）
+   + CYCLE/SUMMARY_DEPENDENCY 给出「依赖区检查」自愈引导（不自动改数据，
+   与④合并实现）。
+④ 坏依赖自愈提示：DONE（合并在 ScheduleErrorBanner 内，schedule-error-hint）。
+
+二、现场证据与根因口径（主会话补充）
+--------
+用户「软件研发项目副本」JSON 经 core validate/schedule 双 ok——本次导出失败
+大概率不在排期校验、而在生成环节。本地复现尝试均未命中：
+fixtures 样例导出 ✓；ExcelJS 4.4.0 对控制字符（\x00\x0B\x0C\x1B）writeBuffer 不抛
+（探针实测）✓；文件名清洗/下载链路 ✓。故对生成异常分支透出底层 error.message，
+下次现场可直接定位（动态 chunk 加载失败等环境类原因会显形）。
+
+三、变更文件（commit 416c23e，17 文件 +674/-26）
+--------
+- apps/web/src/lib/dependencyOps.ts     两个公共纯函数（唯一校验入口）
+- apps/web/src/lib/scheduleErrorText.ts 新增：错误码中文化 + 任务名格式化（共用）
+- apps/web/src/lib/projectFile.ts       parseProjectFile 接入依赖图门禁
+- apps/web/src/hooks/useWbsStructure.ts 结构守卫 useSummaryDependencyGuard×5 入口
+- apps/web/src/components/layout/ExportMenu.tsx          两类错误分离
+- apps/web/src/components/layout/ScheduleErrorBanner.tsx 新增
+- apps/web/src/pages/ProjectEditorPage.tsx               挂载错误条
+- apps/web/src/components/import/ImportWizard.tsx        mpp 导入补 catch
+- 测试：dependencyOps.test.ts(新 9) / projectFile.test.ts(+5) /
+  useWbsStructure.test.tsx(+6) / ExportMenu.test.tsx(+2) /
+  ScheduleErrorBanner.test.tsx(新 4) / TaskDetailDrawer.test.tsx(+1)，
+  合计新增 27 例（规格要求的成环拒绝 A→B→A 断言覆盖依赖图门禁与抽屉两条路径）
+- 文档：docs/USER-GUIDE.md 依赖段补「所有入口均有合法性校验」；DECISIONS.md D-85
+- release：pnpm release:ext --type=patch → 版本 1.10.1（CHANGELOG 顶部版本段，
+  产物 manifest.version=1.10.1 一致，verify:extension 8/8 PASS）
+
+四、验证证据（均最终轮全 0）
+--------
+- pnpm verify         EXIT=0（lint+prettier ✓ / typecheck ✓ / core 143×2 双时区 ✓ /
+  exporter 32 ✓ / importer 34 ✓ / web 581 ✓ / build ✓）
+  · 首轮 core perf 假失败 1 次：271.8ms vs 200ms（两 agent 并行高负载毛刺，
+    第二趟 TZ 同轮 best=126.2ms 通过）；隔离单跑 schedule.perf 2/2 ✓ 后全量复跑
+    全绿，断言未删改（预案口径，见 OPT-7 报告第四节）
+- pnpm verify:excel   EXIT=0（38 例：标准算例/摘要变体/dateAsText 断言通过）
+- pnpm e2e            首轮 firefox 冒烟 1 失败（按钮 click 卡在 performing click，
+  webkit/chromium 同流程通过→疑负载毛刺）；--project=firefox 单跑 2/2 ✓，
+  全量复跑 EXIT=0（7 passed，1.2m）
+- pnpm release:ext    EXIT=0，版本 1.10.1，verify:extension 8/8（含扩展 origin
+  IndexedDB 刷新持久）
+- web 定向测试先行：4 文件 36 例 ✓ + 结构守卫/抽屉 47 例 ✓
+
+五、并行域隔离说明
+--------
+commit 精确指定文件清单（git add <逐个文件>，未用 -A）；共享文档 USER-GUIDE.md
+与 DECISIONS.md 采用外科手术式暂存（git hash-object/update-index 只把本单的
+hunk 写进 index），D-84 agent 的在途 hunk（总浮时列/近关键段/D-84 行）未进本
+提交，仍留在工作树归其后续提交；wbsColumns/WbsRow/WbsTable/uiStore/GanttBar/
+ProjectSettingsDrawer 等其域文件未触碰。web 测试中的 WbsRow React key 警告
+来自其在途文件，与本单无关。
+
+六、风险与下一步
+--------
+- 生成环节根因未在本机复现：error.message 已透出（export-generation-detail），
+  待用户下次导出失败截图/文案即可定位（若是扩展旧包缺 chunk 会显形为
+  动态导入报错）。
+- 结构守卫语义为「整批拒绝、提示先删依赖」，未做「自动迁移依赖到子任务」；
+  若用户反馈拦截频繁可作 P2 增强。
+- 旧 IndexedDB 里若已有坏依赖（历史导入），错误条会持续提示并引导依赖区修复，
+  不自动改数据（规格口径）。
