@@ -11,6 +11,7 @@
  */
 import {
   finishDateFromDuration,
+  formatDateOnly,
   nextWorkingDay,
   parseDateOnly,
   shiftWorkingDays,
@@ -101,6 +102,7 @@ function computeEarlyDates(
     es,
     esDep,
     msoDate(constraint.date, calendar, constraint.type),
+    calendar,
   );
   return { es, ef, warnings };
 }
@@ -118,16 +120,33 @@ function constraintWarnings(
   es: Date,
   esDep: Date,
   mso: Date | null,
+  calendar: WorkCalendar,
 ): ScheduleWarning[] {
-  if (type !== 'MSO' || !hasDeps || mso === null) return [];
-  const depMovedIt = es.getTime() !== mso.getTime();
-  const constraintMovedIt = esDep.getTime() !== mso.getTime();
-  if (!depMovedIt && !constraintMovedIt) return [];
-  return [
-    {
-      code: 'CONSTRAINT_CONFLICT',
-      message: `任务「${task.name}」的 MSO 约束（${date ?? ''}）与依赖推导的开始日期不一致，已按更晚日期排期`,
-      taskIds: [task.id],
-    },
-  ];
+  if (type === 'MSO' && hasDeps && mso !== null) {
+    const depMovedIt = es.getTime() !== mso.getTime();
+    const constraintMovedIt = esDep.getTime() !== mso.getTime();
+    if (!depMovedIt && !constraintMovedIt) return [];
+    return [
+      {
+        code: 'CONSTRAINT_CONFLICT',
+        message: `任务「${task.name}」的 MSO 约束（${date ?? ''}）与依赖推导的开始日期不一致，已按更晚日期排期`,
+        taskIds: [task.id],
+      },
+    ];
+  }
+  // SNET 被依赖顶回（需求变更 1 / D-67）：用户设置的开始日期早于前置依赖要求时，
+  // 以依赖结果为准（max 语义），但必须显式警告，不允许静默吞掉用户输入。
+  if (type === 'SNET' && hasDeps && date !== undefined) {
+    const snet = nextWorkingDay(parseDateOnly(date), calendar);
+    if (es.getTime() > snet.getTime()) {
+      return [
+        {
+          code: 'CONSTRAINT_CONFLICT',
+          message: `任务「${task.name}」设置的开始日期（${date}）被前置依赖约束为 ${formatDateOnly(es)}，已按依赖结果排期`,
+          taskIds: [task.id],
+        },
+      ];
+    }
+  }
+  return [];
 }

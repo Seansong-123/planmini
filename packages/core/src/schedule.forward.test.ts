@@ -203,6 +203,61 @@ describe('正推：约束', () => {
     expect(idOf(result, 't1')?.start).toBe('2026-01-12');
   });
 
+  it('SNET 晚于依赖推导（未被顶回）：无 CONSTRAINT_CONFLICT 警告', () => {
+    const tasks = [
+      makeTask({ id: 't1', order: 0, duration: 2 }),
+      makeTask({
+        id: 't2',
+        order: 1,
+        duration: 2,
+        constraint: { type: 'SNET', date: '2026-01-20' },
+      }),
+    ];
+    const deps = [makeDep({ id: 'd1', predecessorId: 't1', successorId: 't2' })];
+    const result = schedule(makeProject(tasks, deps));
+    expect(idOf(result, 't2')?.start).toBe('2026-01-20');
+    expect(result.warnings.filter((w) => w.code === 'CONSTRAINT_CONFLICT')).toHaveLength(0);
+  });
+
+  it('SNET 被依赖顶回（需求变更 1 / D-67）：按依赖结果排期并产生 CONSTRAINT_CONFLICT 警告', () => {
+    const tasks = [
+      makeTask({ id: 't1', order: 0, duration: 10 }),
+      makeTask({
+        id: 't2',
+        order: 1,
+        duration: 2,
+        constraint: { type: 'SNET', date: '2026-01-08' },
+      }),
+    ];
+    const deps = [makeDep({ id: 'd1', predecessorId: 't1', successorId: 't2' })];
+    const result = schedule(makeProject(tasks, deps));
+    // t1（10 工作日）完成 01-16，FS → t2 依赖要求 01-19 > SNET 01-08：以依赖为准
+    expect(idOf(result, 't2')?.start).toBe('2026-01-19');
+    expect(result.warnings.map((w) => w.code)).toContain('CONSTRAINT_CONFLICT');
+    expect(idOf(result, 't2')?.warnings.map((w) => w.code)).toContain('CONSTRAINT_CONFLICT');
+    const warning = result.warnings.find((w) => w.code === 'CONSTRAINT_CONFLICT');
+    expect(warning?.message).toContain('t2');
+    expect(warning?.message).toContain('2026-01-19');
+    expect(warning?.message).toContain('2026-01-08');
+    expect(warning?.taskIds).toEqual(['t2']);
+  });
+
+  it('SNET 与依赖要求一致：不产生警告（恰好顶满不算被顶回）', () => {
+    const tasks = [
+      makeTask({ id: 't1', order: 0, duration: 5 }),
+      makeTask({
+        id: 't2',
+        order: 1,
+        duration: 2,
+        constraint: { type: 'SNET', date: '2026-01-12' },
+      }),
+    ];
+    const deps = [makeDep({ id: 'd1', predecessorId: 't1', successorId: 't2' })];
+    const result = schedule(makeProject(tasks, deps));
+    expect(idOf(result, 't2')?.start).toBe('2026-01-12');
+    expect(result.warnings.filter((w) => w.code === 'CONSTRAINT_CONFLICT')).toHaveLength(0);
+  });
+
   it('CON-03：FNET 晚于自然完成，完成日被推后并反推开始', () => {
     const tasks = [
       makeTask({ id: 't1', order: 0, duration: 1 }),
