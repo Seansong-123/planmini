@@ -4,9 +4,12 @@
  * Playwright 持久上下文 + --disable-extensions-except/--load-extension 真实加载
  * apps/web/dist-extension，断言：
  * 1) chrome://extensions 里扩展为 UNPACKED + ENABLED（走 chrome.developerPrivate）；
- * 2) chrome-extension://<id>/index.html 渲染出「PlanMini 项目管理」与项目列表 UI；
- * 3) 新建项目 → 加任务 → URL 出现 #/ 路由（HashRouter 生效）；
- * 4) 刷新后任务仍在 + 回项目列表能看到项目卡片（IndexedDB 在扩展 origin 持久）。
+ * 2) 扩展页面 evaluate chrome.runtime.getManifest()（CDP 注入不受页面 CSP 限制）：
+ *    background.service_worker === 'background.js' 且 action.default_popup 为 undefined
+ *    （D-78：点工具栏图标由 action.onClicked 开新标签页，不再走 popup）；
+ * 3) chrome-extension://<id>/index.html 渲染出「PlanMini 项目管理」与项目列表 UI；
+ * 4) 新建项目 → 加任务 → URL 出现 #/ 路由（HashRouter 生效）；
+ * 5) 刷新后任务仍在 + 回项目列表能看到项目卡片（IndexedDB 在扩展 origin 持久）。
  *
  * 无头模式依赖 Playwright 1.46+ 的 chromium channel（--headless=new 支持扩展）；
  * 环境不支持时以非零退出码结束，降级方案见 docs/EXTENSION.md（产物断言 + 人工加载）。
@@ -41,7 +44,7 @@ async function launchContext(profileDir: string): Promise<BrowserContext> {
   });
 }
 
-/** 打开 chrome://extensions，经 developerPrivate 读取扩展信息（MV3 无 SW，拿不到 background target） */
+/** 打开 chrome://extensions，经 developerPrivate 读取扩展信息（不依赖 SW target 注册时序） */
 async function resolveExtensionId(context: BrowserContext): Promise<string> {
   const page = await context.newPage();
   await page.goto('chrome://extensions/');
@@ -69,6 +72,52 @@ async function resolveExtensionId(context: BrowserContext): Promise<string> {
 
 function fail(message: string): never {
   throw new Error(message);
+}
+
+/** getManifest 里只取本验证关心的两个字段（evaluate 传函数，不传字符串——CSP 无 eval） */
+interface ManifestProbe {
+  serviceWorker: string | undefined;
+  defaultPopup: string | undefined;
+}
+
+/** 扩展页面上下文的 chrome.runtime.getManifest（Node 侧无 chrome 全局，走 window 收窄） */
+interface ChromeRuntimeManifestWindow {
+  chrome: {
+    runtime: {
+      getManifest: () => {
+        background?: { service_worker?: string };
+        action: { default_popup?: string };
+      };
+    };
+  };
+}
+
+/** D-78 真机 manifest 断言：SW 指向 background.js 且 popup 已移除（点图标开新标签页的前提） */
+async function assertExtensionManifest(page: Page, origin: string): Promise<void> {
+  await page.goto(`${origin}/index.html`);
+  const probe = await page.evaluate((): ManifestProbe => {
+    const win = window as unknown as ChromeRuntimeManifestWindow;
+    const manifest = win.chrome.runtime.getManifest();
+    return {
+      serviceWorker: manifest.background?.service_worker,
+      defaultPopup: manifest.action.default_popup,
+    };
+  });
+  if (probe.serviceWorker !== 'background.js') {
+    fail(
+      `getManifest().background.service_worker 应为 'background.js'，实际：${String(probe.serviceWorker)}` +
+        '（点工具栏图标不会打开新标签页）',
+    );
+  }
+  if (probe.defaultPopup !== undefined) {
+    fail(
+      `getManifest().action.default_popup 应为 undefined，实际：${probe.defaultPopup}` +
+        '（应用要求 >=1280px，popup 形态体验错误）',
+    );
+  }
+  console.info(
+    '[verify-extension] PASS getManifest：background.service_worker=background.js，action.default_popup=undefined',
+  );
 }
 
 async function assertRendered(page: Page, origin: string): Promise<void> {
@@ -119,6 +168,7 @@ async function main(): Promise<void> {
 
     const appPage = await context.newPage();
     appPage.on('pageerror', (error) => pageErrors.push(String(error)));
+    await assertExtensionManifest(appPage, origin);
     await assertRendered(appPage, origin);
     await assertCreateAndPersist(appPage, origin);
 

@@ -3,9 +3,11 @@
  *
  * 1) vite 扩展模式构建（apps/web/vite.extension.config.ts：base './' 相对路径、
  *    禁用 vite-plugin-pwa、define 注入 HashRouter 开关）；
- * 2) 拷贝 apps/web/extension/manifest.json 进产物；
+ * 2) 拷贝 apps/web/extension/manifest.json 与 background.js 进产物
+ *    （D-78：background.js 是 MV3 service worker，action.onClicked 点图标开新标签页，
+ *    取代 D-77 的 default_popup=index.html popup 形态）；
  * 3) 生成扩展图标（16/32/48/128，复用 gen:icons 的纯 Node PNG 渲染，零新增依赖）；
- * 4) 产物断言（manifest 结构合法、文件齐全无 SW 残留、全文无以 / 开头的资源引用）；
+ * 4) 产物断言（manifest 结构合法、文件齐全无 PWA SW 残留、全文无以 / 开头的资源引用）；
  * 5) 可选 zip（系统 zip 命令，缺失时跳过并提示）→ dist-extension.zip（gitignored）。
  */
 import { execFileSync } from 'node:child_process';
@@ -31,6 +33,7 @@ const ROOT = join(import.meta.dirname, '..');
 const WEB_DIR = join(ROOT, 'apps', 'web');
 const DIST_DIR = join(WEB_DIR, 'dist-extension');
 const MANIFEST_SRC = join(WEB_DIR, 'extension', 'manifest.json');
+const BACKGROUND_SRC = join(WEB_DIR, 'extension', 'background.js');
 const ICON_SIZES = [16, 32, 48, 128] as const;
 const TEXT_EXTENSIONS = new Set(['.html', '.js', '.cjs', '.mjs', '.css', '.json']);
 
@@ -50,6 +53,7 @@ function runViteBuild(): void {
 function copyManifest(): ExtensionManifest {
   const manifest = parseManifest(readFileSync(MANIFEST_SRC, 'utf8'));
   copyFileSync(MANIFEST_SRC, join(DIST_DIR, 'manifest.json'));
+  copyFileSync(BACKGROUND_SRC, join(DIST_DIR, 'background.js'));
   return manifest;
 }
 
@@ -123,7 +127,7 @@ function makeZip(): boolean {
 function main(): void {
   console.info('[build-extension] 1/5 vite 扩展模式构建（base ./ / 无 PWA / HashRouter）…');
   runViteBuild();
-  console.info('[build-extension] 2/5 拷贝 manifest.json …');
+  console.info('[build-extension] 2/5 拷贝 manifest.json + background.js …');
   const manifest = copyManifest();
   console.info('[build-extension] 3/5 生成扩展图标 …');
   writeExtensionIcons();

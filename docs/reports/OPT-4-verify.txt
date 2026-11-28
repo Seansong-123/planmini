@@ -77,3 +77,66 @@ perf 断言（schedule.perf，阈值 best-of-3 < 200ms，双时区均通过）
 - 无头加载扩展依赖 Playwright chromium channel --headless=new（1.49 实测可用）；
   环境不支持时 verify:extension 非零退出，降级为产物断言 + 人工加载（文档已写）
 - 公司策略若禁开发者模式，此路不通 → https 托管 + PWA（文档已写）
+
+增补（D-78，2026-11-28）：点击工具栏图标改开新标签页（去 popup）
+================================================================
+
+背景
+- 用户实测缺陷：单击工具栏扩展图标不打开任何标签页——D-77 用
+  action.default_popup=index.html 把完整应用塞进 popup 小窗，但应用布局
+  要求 >=1280px，popup 有尺寸上限，形态体验错误。
+
+变更范围
+- apps/web/extension/manifest.json：删除 action.default_popup（保留
+  default_title）；新增 background.service_worker=background.js；
+- 新增 apps/web/extension/background.js（7 行，纯 MV3 service worker 无
+  DOM）：chrome.action.onClicked → chrome.tabs.create 打开 index.html；
+  chrome.tabs.create 无需 "tabs" 权限（permissions 仍为空数组）；
+- scripts/lib/extension-artifact.ts：FORBIDDEN_MANIFEST_KEYS 移除
+  background（改为 requireBackground 必须存在且 service_worker === 
+  'background.js'）；requireAction 改为出现 default_popup 即拒绝；
+  assertManifestReferences / assertArtifactFiles 增 background.js 检查；
+- scripts/build-extension.ts：产物拷贝清单加 background.js（14 个文件）；
+- scripts/build-extension.test.ts：14→17 测试（真实模板钉 background
+  形态 + 无 default_popup；default_popup 出现 / background 缺失 / SW 
+  路径不符 / background.js 缺失 全部拒绝）；
+- scripts/verify-extension.ts：新增真机断言——扩展页面 evaluate
+  chrome.runtime.getManifest()（传函数不传字符串），要求
+  background.service_worker === 'background.js' 且
+  action.default_popup === undefined；既有渲染/新建/刷新持久断言保留；
+- docs/EXTENSION.md、README 扩展小节：点击描述统一改为「新标签页打开」，
+  popup 说法清理，技术要点补 background.js 说明。
+- 禁碰区未触碰（main.tsx / App.tsx / store / gantt / templates /
+  TASKS.md 之外 wiki / .command / BACKLOG.md 均无改动）
+
+验证命令与退出码
+- pnpm build:extension   exit 0（断言通过：14 个文件，无绝对路径引用
+  + dist-extension.zip；manifest.json + background.js 已入产物与 zip）
+- pnpm verify:extension  exit 0（真机加载，全部通过，见下）
+- pnpm verify            exit 0（lint + typecheck + test + build 全绿；
+  perf 见下，曾受高负载假失败 3 次，按协议取证 + 隔离单跑 + 降负载重跑，
+  未删改断言）
+- pnpm verify:excel      exit 0（2 文件 17 测试，扩展产物断言 5→8）
+
+真机断言结果（Playwright 无头 chromium + --load-extension）
+- getManifest：background.service_worker=background.js，
+  action.default_popup=undefined（新增断言，PASS）
+- 扩展 UNPACKED + ENABLED；页面渲染标题与项目列表 UI；
+  新建项目 + 加任务，URL=#/project/<id>；刷新后任务仍在；项目卡片跨页可见；
+  无未捕获 pageerror
+- background.js 的 onClicked 行为本体（点击工具栏图标）无头环境无法模拟
+  真实工具栏点击，由「manifest 无 popup + SW 就绪 + getManifest 断言」
+  组合保证；人工复核路径见 docs/EXTENSION.md
+
+perf 断言（schedule.perf，阈值 best-of-3 < 200ms）
+- 高负载假失败 3 次（机器 1 分钟 load：130 → best=368.3ms；107 →
+  best=328.4ms；24 → best=204.1ms；负载来源为本机常驻外部进程，未动）
+- 隔离单跑取证（exit 0）：TZ=Asia/Shanghai best=93.2ms
+  all=[96.3, 93.2, 114.7]；TZ=America/Los_Angeles best=121.1ms
+  all=[172.0, 121.1, 175.1]
+- 最终 pnpm verify（load<12 时起跑）全绿：SH best=64.8ms
+  all=[64.8, 227.5, 77.8]；LA best=109.8ms all=[109.8, 169.6, 193.5]
+
+测试规模（verify 全绿单次）
+- packages/core 143+143（双时区）、exporter 32、importer 34、
+  apps/web 461（46 文件）、scripts（verify:excel）17

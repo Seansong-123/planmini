@@ -1,5 +1,6 @@
 /**
- * MV3 扩展产物断言测试（D-77）：走 scripts vitest 配置（pnpm verify:excel）。
+ * MV3 扩展产物断言测试（D-77 建 立 / D-78 改 background 形态）：
+ * 走 scripts vitest 配置（pnpm verify:excel）。
  * 用合成产物验证断言逻辑；真实 manifest.json 模板做结构钉子。
  */
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ function syntheticPaths(): string[] {
   return [
     'manifest.json',
     'index.html',
+    'background.js',
     'assets/index-abc123.js',
     'assets/exporter-def456.chunk.js',
     'assets/index-abc123.css',
@@ -32,18 +34,24 @@ function syntheticPaths(): string[] {
   ];
 }
 
-describe('manifest.json 模板结构（D-77）', () => {
+describe('manifest.json 模板结构（D-78）', () => {
   it('真实模板解析通过且关键字段钉死', () => {
     const manifest = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.name).toBe('PlanMini 项目管理');
     expect(manifest.version).toBe('1.0.0');
     expect(manifest.permissions).toEqual([]);
-    expect(manifest.action.default_popup).toBe('index.html');
+    expect(manifest.action.default_title).toBe('PlanMini 项目管理');
+    expect(manifest.background.service_worker).toBe('background.js');
     expect(manifest.icons['128']).toBe('icons/extension-128.png');
+    // popup 形态必须已移除（D-78）：原始模板里不得再有 default_popup 键
+    const raw = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as {
+      action: Record<string, unknown>;
+    };
+    expect('default_popup' in raw.action).toBe(false);
   });
 
-  it('引用的 icons 与 popup 在合成产物中全部存在', () => {
+  it('引用的 icons 与 background.service_worker 在合成产物中全部存在', () => {
     const manifest = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
     expect(() => assertManifestReferences(manifest, syntheticPaths())).not.toThrow();
   });
@@ -54,6 +62,16 @@ describe('manifest.json 模板结构（D-77）', () => {
       /manifest\.icons 引用的文件不在产物中/,
     );
   });
+
+  it('background.js 缺失时抛错', () => {
+    const manifest = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
+    expect(() =>
+      assertManifestReferences(
+        manifest,
+        syntheticPaths().filter((p) => p !== 'background.js'),
+      ),
+    ).toThrow(/manifest\.background\.service_worker 不在产物中/);
+  });
 });
 
 describe('manifest 结构守卫', () => {
@@ -63,7 +81,8 @@ describe('manifest 结构守卫', () => {
     description: 'desc',
     version: '1.0.0',
     icons: { '128': 'icons/extension-128.png' },
-    action: { default_title: 'PlanMini 项目管理', default_popup: 'index.html' },
+    action: { default_title: 'PlanMini 项目管理' },
+    background: { service_worker: 'background.js' },
     permissions: [],
   };
 
@@ -79,13 +98,31 @@ describe('manifest 结构守卫', () => {
     );
   });
 
-  it('出现 background / host_permissions 键拒绝', () => {
-    expect(() =>
-      parseManifest(JSON.stringify({ ...base, background: { service_worker: 'sw.js' } })),
-    ).toThrow(/纯页面扩展/);
+  it('出现 host_permissions 键拒绝', () => {
     expect(() =>
       parseManifest(JSON.stringify({ ...base, host_permissions: ['https://*/*'] })),
     ).toThrow(ManifestError);
+  });
+
+  it('出现 default_popup 键拒绝（D-78：改走 action.onClicked 开新标签页）', () => {
+    expect(() =>
+      parseManifest(
+        JSON.stringify({ ...base, action: { ...base.action, default_popup: 'index.html' } }),
+      ),
+    ).toThrow(/default_popup 不允许出现/);
+  });
+
+  it('background 缺失 / service_worker 不符 / 绝对路径拒绝', () => {
+    const { background: _drop, ...noBackground } = base;
+    expect(() => parseManifest(JSON.stringify(noBackground))).toThrow(
+      /manifest\.background 必须是对象/,
+    );
+    expect(() =>
+      parseManifest(JSON.stringify({ ...base, background: { service_worker: 'sw.js' } })),
+    ).toThrow(/必须是 'background\.js'/);
+    expect(() =>
+      parseManifest(JSON.stringify({ ...base, background: { service_worker: '/background.js' } })),
+    ).toThrow(/必须是 'background\.js'/);
   });
 
   it('非法 version 拒绝', () => {
@@ -103,11 +140,13 @@ describe('manifest 结构守卫', () => {
 });
 
 describe('产物文件清单', () => {
-  it('合成产物通过（manifest/index/js/css/icons 齐全、无 SW）', () => {
+  it('合成产物通过（manifest/index/background/js/css/icons 齐全、无 PWA SW 残留）', () => {
     expect(() => assertArtifactFiles(syntheticPaths())).not.toThrow();
   });
 
-  it('缺 CSS 或含 Service Worker 文件时抛错', () => {
+  it('缺 background.js / 缺 CSS / 含 PWA Service Worker 文件时抛错', () => {
+    const noBackground = syntheticPaths().filter((p) => p !== 'background.js');
+    expect(() => assertArtifactFiles(noBackground)).toThrow(/background\.js/);
     const noCss = syntheticPaths().filter((p) => !p.endsWith('.css'));
     expect(() => assertArtifactFiles(noCss)).toThrow(/assets\/\*\.css/);
     expect(() => assertArtifactFiles([...syntheticPaths(), 'registerSW-abc.js'])).toThrow(

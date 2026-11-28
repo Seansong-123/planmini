@@ -4,9 +4,12 @@
  * 走 scripts vitest 配置）共用；严格 no any——JSON 一律 unknown 收窄。
  */
 
-/** D-77 纯页面扩展不允许出现的 manifest 键（无 background / 注入脚本 / 主机权限） */
+/**
+ * manifest 不允许出现的键（D-77 最小权限面：无注入脚本 / 自定义 CSP / 主机权限）。
+ * background 例外：D-78 起必须有 background.service_worker=background.js
+ * （action.onClicked 开新标签页，见 requireBackground），故不在禁止清单里。
+ */
 const FORBIDDEN_MANIFEST_KEYS = [
-  'background',
   'content_scripts',
   'content_security_policy',
   'host_permissions',
@@ -28,7 +31,8 @@ export interface ExtensionManifest {
   description: string;
   version: string;
   icons: Record<string, string>;
-  action: { default_title: string; default_popup: string };
+  action: { default_title: string };
+  background: { service_worker: string };
   permissions: string[];
 }
 
@@ -59,24 +63,41 @@ function requireIcons(m: Record<string, unknown>): Record<string, string> {
   return out;
 }
 
-function requireAction(m: Record<string, unknown>): {
-  default_title: string;
-  default_popup: string;
-} {
+function requireAction(m: Record<string, unknown>): { default_title: string } {
   const value = m['action'];
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new ManifestError('manifest.action 必须是对象');
   }
   const action = value as Record<string, unknown>;
   const title = action['default_title'];
-  const popup = action['default_popup'];
   if (typeof title !== 'string' || title.trim() === '') {
     throw new ManifestError('manifest.action.default_title 必须是非空字符串');
   }
-  if (popup !== 'index.html') {
-    throw new ManifestError('manifest.action.default_popup 必须是 index.html');
+  if ('default_popup' in action) {
+    throw new ManifestError(
+      'manifest.action.default_popup 不允许出现（应用布局要求 >=1280px，popup 形态体验错误；' +
+        '点击图标由 background.js 的 action.onClicked 开新标签页）',
+    );
   }
-  return { default_title: title, default_popup: popup };
+  return { default_title: title };
+}
+
+/** D-78：必须有 background.service_worker=background.js（点击图标开新标签页的 SW） */
+function requireBackground(m: Record<string, unknown>): { service_worker: string } {
+  const value = m['background'];
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new ManifestError(
+      'manifest.background 必须是对象（service_worker=background.js，否则点工具栏图标无动作）',
+    );
+  }
+  const background = value as Record<string, unknown>;
+  const worker = background['service_worker'];
+  if (worker !== 'background.js') {
+    throw new ManifestError(
+      `manifest.background.service_worker 必须是 'background.js'，实际：${String(worker)}`,
+    );
+  }
+  return { service_worker: worker };
 }
 
 function requirePermissions(m: Record<string, unknown>): string[] {
@@ -130,11 +151,12 @@ export function parseManifest(raw: string): ExtensionManifest {
     version,
     icons: requireIcons(m),
     action: requireAction(m),
+    background: requireBackground(m),
     permissions: requirePermissions(m),
   };
 }
 
-/** manifest 引用的文件（icons + default_popup）必须存在于产物文件清单 */
+/** manifest 引用的文件（icons + background.service_worker）必须存在于产物文件清单 */
 export function assertManifestReferences(
   manifest: ExtensionManifest,
   paths: readonly string[],
@@ -145,9 +167,9 @@ export function assertManifestReferences(
       throw new ManifestError(`manifest.icons 引用的文件不在产物中：${path}`);
     }
   }
-  if (!set.has(manifest.action.default_popup)) {
+  if (!set.has(manifest.background.service_worker)) {
     throw new ManifestError(
-      `manifest.action.default_popup 不在产物中：${manifest.action.default_popup}`,
+      `manifest.background.service_worker 不在产物中：${manifest.background.service_worker}`,
     );
   }
 }
@@ -161,6 +183,7 @@ export function assertArtifactFiles(paths: readonly string[]): void {
   };
   mustHave((p) => p === 'manifest.json', 'manifest.json');
   mustHave((p) => p === 'index.html', 'index.html');
+  mustHave((p) => p === 'background.js', 'background.js（action.onClicked 开新标签页 SW）');
   mustHave((p) => /^assets\/[^/]+\.js$/.test(p), 'assets/*.js（主 chunk）');
   mustHave((p) => /^assets\/[^/]+\.css$/.test(p), 'assets/*.css');
   for (const size of [16, 32, 48, 128]) {

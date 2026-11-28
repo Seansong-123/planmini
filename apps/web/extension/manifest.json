@@ -10,8 +10,10 @@
     "128": "icons/extension-128.png"
   },
   "action": {
-    "default_title": "PlanMini 项目管理",
-    "default_popup": "index.html"
+    "default_title": "PlanMini 项目管理"
+  },
+  "background": {
+    "service_worker": "background.js"
   },
   "permissions": []
 }

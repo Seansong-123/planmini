@@ -3,6 +3,10 @@
 > D-77（2026-11-28）：把 PlanMini 打包成 MV3 扩展，在公司电脑（允许开发者模式加载扩展）
 > 无需任何服务进程即可使用；数据存扩展自己的 IndexedDB（chrome-extension:// origin），
 > 离线可用，不依赖 localhost 服务。
+>
+> D-78（2026-11-28）：点击形态由 popup 改为开新标签页——应用布局要求 >=1280px，
+> popup 小窗放不下；manifest 不再设 default_popup，改由 background.js（MV3 service
+> worker）监听 action.onClicked 打开 `chrome-extension://<id>/index.html`。
 
 ## 打包
 
@@ -15,11 +19,12 @@ pnpm build:extension
 产出：
 
 - `apps/web/dist-extension/`——可直接加载的扩展目录
-  （manifest.json + index.html + assets/ + icons/）；
+  （manifest.json + background.js + index.html + assets/ + icons/）；
 - `dist-extension.zip`（仓库根）——拷去公司电脑的交付包。
 
-打包脚本会自动做产物断言：manifest 结构合法（MV3、permissions 空数组、无
-background/service_worker）、文件齐全、全文无以 `/` 开头的资源引用（扩展 origin 下会
+打包脚本会自动做产物断言：manifest 结构合法（MV3、permissions 空数组、
+background.service_worker=background.js、action 无 default_popup）、文件齐全、
+无 PWA Service Worker 残留、全文无以 `/` 开头的资源引用（扩展 origin 下会
 404）。断言不过即构建失败。
 
 ## 在 Mac 上加载验证
@@ -27,7 +32,7 @@ background/service_worker）、文件齐全、全文无以 `/` 开头的资源�
 1. Chrome / Edge 打开 `chrome://extensions`；
 2. 右上角开启「开发者模式」；
 3. 点「加载已解压的扩展程序」，选择 `apps/web/dist-extension` 文件夹；
-4. 工具栏出现 PlanMini 图标，点击即打开应用（或访问
+4. 工具栏出现 PlanMini 图标，点击会在**新标签页**打开应用（也可以直接访问
    `chrome-extension://<扩展ID>/index.html`，扩展 ID 在扩展卡片上可见）。
 
 ## 在公司电脑部署（5 步）
@@ -36,7 +41,7 @@ background/service_worker）、文件齐全、全文无以 `/` 开头的资源�
 2. 打开 `chrome://extensions`（Edge 是 `edge://extensions`）；
 3. 开启「开发者模式」；
 4. 「加载已解压的扩展程序」→ 选解压出的文件夹；
-5. 点工具栏 PlanMini 图标开始用；建议把图标固定（pin）在工具栏。
+5. 点工具栏 PlanMini 图标（新标签页打开应用）开始用；建议把图标固定（pin）在工具栏。
 
 > 前提：公司策略允许开发者模式加载扩展。若被禁用，此路不通——改走 https 托管 +
 > PWA（浏览器直接访问站点安装，见 README「日常使用」节）。
@@ -63,7 +68,10 @@ background/service_worker）、文件齐全、全文无以 `/` 开头的资源�
 - 路由：扩展产物走 HashRouter（chrome-extension:// 下 pathname=/index.html，
   BrowserRouter 的 `/` 不匹配会白屏）；主构建 / dev / e2e 仍走 BrowserRouter，零改动；
 - manifest 源码：`apps/web/extension/manifest.json`（构建脚本拷进产物）；
+- 点击行为：`apps/web/extension/background.js`（MV3 service worker，无 DOM）监听
+  `chrome.action.onClicked` → `chrome.tabs.create` 打开应用页；不设 default_popup，
+  `chrome.tabs.create` 无需 "tabs" 权限（该权限仅用于读取标签内容）；
 - 打包与断言脚本：`scripts/build-extension.ts`；断言纯函数
   `scripts/lib/extension-artifact.ts`（`scripts/build-extension.test.ts` 钉结构）；
 - 真机验证：`pnpm verify:extension`（Playwright 持久上下文 + --load-extension，
-  无头 chromium，断言渲染 / 新建 / 刷新持久）。
+  无头 chromium，断言 getManifest 的 SW/popup 形态 / 渲染 / 新建 / 刷新持久）。
