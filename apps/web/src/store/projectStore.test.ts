@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@planmini/core';
 import { projectRepository } from '../db/projectRepository';
+import { getProjectTemplate } from '../templates';
 import { AUTOSAVE_DELAY_MS, resetProjectStoreForTests, useProjectStore } from './projectStore';
 
 function makeTask(id: string, name: string, overrides: Partial<Task> = {}): Task {
@@ -293,5 +294,77 @@ describe('projectStore', () => {
     expect(after && before && after.updatedAt > before).toBe(true);
     await useProjectStore.getState().saveNow();
     expect((await projectRepository.get(id))?.name).toBe('新名称');
+  });
+});
+
+describe('createProject 从内置模板创建（D-75）', () => {
+  it('按模板创建：任务数正确、id 全新、父引用与依赖重建、进度归 0、约束 ASAP', async () => {
+    const template = getProjectTemplate('software-dev');
+    const placeholderIds = new Set(template.data.tasks.map((task) => task.id));
+    const id = await useProjectStore.getState().createProject({
+      name: '软件研发项目副本',
+      startDate: '2026-01-05',
+      calendarTemplate: '5x8',
+      template: template.data,
+    });
+    const state = useProjectStore.getState();
+    expect(state.loadStatus).toBe('ready');
+    expect(state.canUndo).toBe(false);
+    expect(state.project?.id).toBe(id);
+    expect(state.project?.name).toBe('软件研发项目副本');
+    expect(state.project?.tasks).toHaveLength(template.data.tasks.length);
+
+    const tasks = state.project?.tasks ?? [];
+    const newIds = new Set(tasks.map((task) => task.id));
+    for (const task of tasks) {
+      expect(placeholderIds.has(task.id)).toBe(false);
+      expect(task.progress).toBe(0);
+      expect(task.constraint).toEqual({ type: 'ASAP' });
+      expect(task.flagged).toBeUndefined();
+      if (task.parentId !== null) {
+        expect(newIds.has(task.parentId)).toBe(true);
+        expect(placeholderIds.has(task.parentId)).toBe(false);
+      }
+    }
+    const dependencies = state.project?.dependencies ?? [];
+    expect(dependencies).toHaveLength(template.data.dependencies.length);
+    for (const dep of dependencies) {
+      expect(newIds.has(dep.predecessorId)).toBe(true);
+      expect(newIds.has(dep.successorId)).toBe(true);
+    }
+    const persisted = await projectRepository.get(id);
+    expect(persisted?.tasks).toHaveLength(template.data.tasks.length);
+    expect(persisted?.dependencies).toHaveLength(template.data.dependencies.length);
+  });
+
+  it('模板创建后按传入开始日期重排：无前置的首任务从 startDate 起算', async () => {
+    const template = getProjectTemplate('software-dev');
+    await useProjectStore.getState().createProject({
+      name: '排期测试',
+      startDate: '2026-03-02',
+      calendarTemplate: '5x8',
+      template: template.data,
+    });
+    const state = useProjectStore.getState();
+    expect(state.schedule?.ok).toBe(true);
+    const firstRootTask = state.schedule?.tasks.find((task) => task.parentId === null);
+    expect(firstRootTask?.name).toBe('立项');
+    expect(firstRootTask?.start).toBe('2026-03-02');
+    // 里程碑收口：项目完成日 = 正式发布里程碑日期
+    const milestone = state.schedule?.tasks.find((task) => task.type === 'milestone');
+    expect(milestone?.name).toBe('正式发布');
+    expect(state.schedule?.projectFinish).toBe(milestone?.finish);
+  });
+
+  it('不传 template 时仍创建空白项目（行为不变）', async () => {
+    const id = await useProjectStore.getState().createProject({
+      name: '空白项目',
+      startDate: '2026-01-05',
+      calendarTemplate: '5x8',
+    });
+    const state = useProjectStore.getState();
+    expect(state.project?.tasks).toHaveLength(0);
+    expect(state.project?.dependencies).toHaveLength(0);
+    expect((await projectRepository.get(id))?.tasks).toHaveLength(0);
   });
 });

@@ -14,6 +14,7 @@ import type { ISODate, Project, ScheduleError, ScheduleResult, WorkCalendar } fr
 import { create } from 'zustand';
 import { projectRepository } from '../db/projectRepository';
 import { getTemplate, type CalendarTemplateId } from '../lib/calendarTemplates';
+import { buildProjectFromTemplate, type ProjectTemplateData } from '../templates';
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStacks } from './history';
 
 export const AUTOSAVE_DELAY_MS = 500;
@@ -25,6 +26,8 @@ export interface CreateProjectInput {
   name: string;
   startDate: ISODate;
   calendarTemplate: CalendarTemplateId;
+  /** 内置模板数据（D-75）：提供时按模板任务树创建，否则创建空白项目 */
+  template?: ProjectTemplateData;
 }
 
 interface ProjectStoreState {
@@ -182,11 +185,23 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
 
     async createProject(input) {
       const calendar: WorkCalendar = getTemplate(input.calendarTemplate).calendar;
-      const project = await projectRepository.create({
-        name: input.name,
-        startDate: input.startDate,
-        calendar,
-      });
+      let project: Project;
+      if (input.template) {
+        // 模板创建（D-75）：复用导入链路的 remap 重分配全部 id 并重建依赖引用，
+        // 进度归 0、约束统一 ASAP、丢弃 flagged；importProject 刷新项目 id 与时间戳
+        const prepared = buildProjectFromTemplate(input.template, {
+          name: input.name,
+          startDate: input.startDate,
+          calendar,
+        });
+        project = await projectRepository.importProject(prepared);
+      } else {
+        project = await projectRepository.create({
+          name: input.name,
+          startDate: input.startDate,
+          calendar,
+        });
+      }
       const { schedule: nextSchedule, errors } = computeSchedule(project, null);
       cancelScheduledSave();
       set({

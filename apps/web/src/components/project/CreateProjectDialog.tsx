@@ -1,11 +1,14 @@
 /**
  * 新建项目对话框（主文档 12.3 M2-3）。
+ * 表单顶部「从模板开始」（D-75）：空白项目（默认）或内置经典模板；
+ * 选中模板后名称自动预填「{模板名}副本」且可修改。
  * 名称 + 开始日期（默认今天，非工作日顺延）+ 日历模板 5x8/6x8/7x8。
- * 切换模板时开始日期按新模板重新顺延。
+ * 切换日历模板时开始日期按新日历重新顺延。
  */
 import { useEffect, useState } from 'react';
 import type { ISODate } from '@planmini/core';
 import { useProjectStore } from '../../store/projectStore';
+import { PROJECT_TEMPLATES } from '../../templates';
 import {
   CALENDAR_TEMPLATES,
   defaultStartDate,
@@ -20,7 +23,11 @@ interface CreateProjectDialogProps {
   onCreated(id: string): void;
 }
 
+/** 空白项目在模板单选组中的伪 id */
+const BLANK_SOURCE_ID = 'blank';
+
 export function CreateProjectDialog({ open, onClose, onCreated }: CreateProjectDialogProps) {
+  const [sourceId, setSourceId] = useState<string>(BLANK_SOURCE_ID);
   const [name, setName] = useState('');
   const [templateId, setTemplateId] = useState<CalendarTemplateId>('5x8');
   const [startDate, setStartDate] = useState<ISODate>('');
@@ -28,15 +35,25 @@ export function CreateProjectDialog({ open, onClose, onCreated }: CreateProjectD
 
   useEffect(() => {
     if (!open) return;
+    setSourceId(BLANK_SOURCE_ID);
     setName('');
     setTemplateId('5x8');
     setStartDate(defaultStartDate(getTemplate('5x8').calendar));
     setSubmitting(false);
   }, [open]);
 
-  const handleTemplateChange = (id: CalendarTemplateId): void => {
+  const handleCalendarTemplateChange = (id: CalendarTemplateId): void => {
     setTemplateId(id);
     setStartDate(defaultStartDate(getTemplate(id).calendar));
+  };
+
+  /** 选中内置模板：名称预填「{模板名}副本」（仍可修改） */
+  const handleSourceSelect = (id: string): void => {
+    setSourceId(id);
+    if (id !== BLANK_SOURCE_ID) {
+      const template = PROJECT_TEMPLATES.find((tpl) => tpl.id === id);
+      if (template) setName(`${template.name}副本`);
+    }
   };
 
   const canSubmit = name.trim().length > 0 && startDate !== '' && !submitting;
@@ -45,10 +62,12 @@ export function CreateProjectDialog({ open, onClose, onCreated }: CreateProjectD
     const trimmed = name.trim();
     if (!trimmed || !startDate || submitting) return;
     setSubmitting(true);
+    const selected = PROJECT_TEMPLATES.find((tpl) => tpl.id === sourceId);
     const id = await useProjectStore.getState().createProject({
       name: trimmed,
       startDate,
       calendarTemplate: templateId,
+      ...(selected ? { template: selected.data } : {}),
     });
     onCreated(id);
   };
@@ -80,7 +99,48 @@ export function CreateProjectDialog({ open, onClose, onCreated }: CreateProjectD
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+        <fieldset>
+          <legend className="block text-sm font-medium text-slate-700">从模板开始</legend>
+          <div className="mt-2 space-y-2">
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="radio"
+                name="project-source"
+                value={BLANK_SOURCE_ID}
+                checked={sourceId === BLANK_SOURCE_ID}
+                onChange={() => handleSourceSelect(BLANK_SOURCE_ID)}
+                data-testid="create-template-blank"
+              />
+              空白项目（不预置任务）
+            </label>
+            {PROJECT_TEMPLATES.map((template) => (
+              <label
+                key={template.id}
+                className="flex cursor-pointer items-start gap-2 rounded border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                <input
+                  type="radio"
+                  name="project-source"
+                  value={template.id}
+                  checked={sourceId === template.id}
+                  onChange={() => handleSourceSelect(template.id)}
+                  className="mt-1"
+                  data-testid={`create-template-${template.id}`}
+                />
+                <span>
+                  <span className="block font-medium text-slate-900">{template.name}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    {template.description}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    {template.taskCount} 个任务
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div>
           <label htmlFor="create-name" className="block text-sm font-medium text-slate-700">
             项目名称
@@ -119,7 +179,7 @@ export function CreateProjectDialog({ open, onClose, onCreated }: CreateProjectD
                   name="calendar-template"
                   value={template.id}
                   checked={templateId === template.id}
-                  onChange={() => handleTemplateChange(template.id)}
+                  onChange={() => handleCalendarTemplateChange(template.id)}
                   data-testid={`template-${template.id}`}
                 />
                 {template.label}
