@@ -18,14 +18,16 @@ const TOKEN_PATTERN = /^(\d+(?:\.\d+)*)(FS|SS|FF|SF)(?:([+-])(\d+))?$/;
 
 /**
  * 把前置任务文本解析为条目列表；语法非法返回 null（空文本 → 空数组）。
+ * D-83 容错：中文输入法高频产生的全角「；＋－」归一化为半角；
+ * token 内部空白（如 `1FS + 0`）忽略——依赖语义无歧义时不再拒绝。
  */
 export function parsePredecessorText(text: string): ParsedPredecessor[] | null {
-  const trimmed = text.trim();
+  const trimmed = text.replace(/；/g, ';').replace(/＋/g, '+').replace(/－/g, '-').trim();
   if (trimmed === '') return [];
   const parts = trimmed.split(';');
   const result: ParsedPredecessor[] = [];
   for (const part of parts) {
-    const token = part.trim().toUpperCase();
+    const token = part.replace(/\s+/g, '').toUpperCase();
     if (token === '') return null; // 空段（如 "1FS; ; 2SS"）视为语法错误
     const match = TOKEN_PATTERN.exec(token);
     if (!match || match[1] === undefined || match[2] === undefined) return null;
@@ -40,7 +42,8 @@ export function parsePredecessorText(text: string): ParsedPredecessor[] | null {
 }
 
 /**
- * 把某任务的前置依赖格式化为文本：按依赖数组原顺序，`<wbs><type>+<lag>`。
+ * 把某任务的前置依赖格式化为文本：按依赖数组原顺序，`<wbs><type>+<lag>`；
+ * 负滞后输出 `<wbs><type>-<lag天数>`（D-83 修复：原实现输出 `1SS+-1`，无法被解析回读）。
  */
 export function formatPredecessorText(
   taskId: string,
@@ -52,9 +55,20 @@ export function formatPredecessorText(
     if (dep.successorId !== taskId) continue;
     const wbs = wbsByTaskId.get(dep.predecessorId);
     if (wbs === undefined) continue;
-    parts.push(`${wbs}${dep.type}+${dep.lag}`);
+    parts.push(dep.lag < 0 ? `${wbs}${dep.type}${dep.lag}` : `${wbs}${dep.type}+${dep.lag}`);
   }
   return parts.join('; ');
+}
+
+/** 已选依赖条目序列化为文本（D-83 面板确认）；负滞后不带「+」（可回读） */
+export function serializeSelectedItems(
+  items: Array<{ wbs: string; type: DependencyType; lag: number }>,
+): string {
+  return items
+    .map((item) =>
+      item.lag < 0 ? `${item.wbs}${item.type}${item.lag}` : `${item.wbs}${item.type}+${item.lag}`,
+    )
+    .join('; ');
 }
 
 /**

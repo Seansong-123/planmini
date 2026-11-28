@@ -335,6 +335,8 @@ function WarningBar({ task }: { task: ScheduledTask }) {
 
 export function TaskDetailDrawer() {
   const detailTaskId = useUiStore((state) => state.detailTaskId);
+  const detailSection = useUiStore((state) => state.detailSection);
+  const clearDetailSection = useUiStore((state) => state.clearDetailSection);
   const closeTaskDetail = useUiStore((state) => state.closeTaskDetail);
   const project = useProjectStore((state) => state.project);
   const schedule = useProjectStore((state) => state.schedule);
@@ -347,6 +349,23 @@ export function TaskDetailDrawer() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [detailTaskId, closeTaskDetail]);
+
+  // ⚙ 快速入口（D-83）：打开抽屉时定位到指定分组（如「依赖」区），定位后复位
+  useEffect(() => {
+    if (!detailTaskId || detailSection === null) return;
+    const selector =
+      detailSection === 'deps'
+        ? '[data-testid="detail-section-deps"]'
+        : detailSection === 'basic'
+          ? '[data-testid="detail-section-basic"]'
+          : '[data-testid="detail-section-advanced"]';
+    const target = document.querySelector<HTMLElement>(selector);
+    // jsdom 无 scrollIntoView 实现，存在才调用
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'start' });
+    }
+    clearDetailSection();
+  }, [detailTaskId, detailSection, clearDetailSection]);
 
   // 任务被删除后自动关闭，避免残留失效抽屉
   useEffect(() => {

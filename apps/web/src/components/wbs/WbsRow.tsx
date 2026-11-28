@@ -8,7 +8,8 @@ import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { Dependency, ScheduledTask } from '@planmini/core';
 import { formatPredecessorText } from '../../lib/predecessorText';
 import type { DropPosition } from '../../lib/taskTreeOps';
-import type { EditableField, EditingCell } from '../../store/uiStore';
+import type { EditableField, EditingCell, TaskDetailSection } from '../../store/uiStore';
+import { PredecessorCellEditor } from './PredecessorCellEditor';
 import { WbsCellEditor } from './WbsCellEditor';
 import { WBS_COLUMNS, WBS_ROW_HEIGHT, type WbsColumnField } from './wbsColumns';
 
@@ -36,6 +37,8 @@ const DROP_HINT_SHADOW: Record<'before' | 'after', string> = {
 
 interface WbsRowProps {
   task: ScheduledTask;
+  /** 全量任务列表（前置任务勾选面板的候选来源，D-83） */
+  allTasks: ScheduledTask[];
   selected: boolean;
   /** 在多选集内（非主选；D-79 批量选择） */
   multiSelected: boolean;
@@ -56,8 +59,8 @@ interface WbsRowProps {
   onToggleCollapse(taskId: string): void;
   /** 切换手动标记重点关注（flagged，单击关键列格子；D-68） */
   onToggleFlag(taskId: string): void;
-  /** 打开任务详情抽屉（双击只读单元格；M5-1） */
-  onOpenDetail(taskId: string): void;
+  /** 打开任务详情抽屉（双击只读单元格；M5-1；section 用于 ⚙ 直达依赖区，D-83） */
+  onOpenDetail(taskId: string, section?: TaskDetailSection): void;
   onBeginEdit(cell: EditingCell): void;
   /** 提交编辑值；返回错误信息（红框）或 null（成功关闭） */
   onCommitEdit(cell: EditingCell, raw: string): string | null;
@@ -127,6 +130,7 @@ function editorInitialValue(field: EditableField, task: ScheduledTask, display: 
 
 export function WbsRow({
   task,
+  allTasks,
   selected,
   multiSelected,
   dependencies,
@@ -248,13 +252,16 @@ export function WbsRow({
     const display = cellValue(field, task, dependencies, wbsByTaskId);
     const editable = canEditCell(field, task);
     const isEditing = editingField === field;
+    const isPredecessors = field === 'predecessors';
     return (
       <div
         key={field}
         data-testid={`wbs-cell-${field}-${task.wbs}`}
         // h-full：空值单元格（如前置任务为空）内容高度为 0，会让双击热区消失
         // （真实浏览器下不可见/不可点，M7 E2E 发现）；撑满 32px 行高保证可点击
-        className={`flex h-full items-center overflow-hidden px-2 ${editable ? 'cursor-cell' : ''}`}
+        className={`relative flex h-full items-center overflow-hidden px-2 ${editable ? 'cursor-cell' : ''} ${
+          isPredecessors && editable ? 'group' : ''
+        }`}
         style={{ width, flex: '0 0 auto' }}
         title={display}
         onDoubleClick={
@@ -264,15 +271,44 @@ export function WbsRow({
         }
       >
         {isEditing ? (
-          <WbsCellEditor
-            field={field as EditableField}
-            initialValue={editorInitialValue(field as EditableField, task, display)}
-            commit={(raw) => onCommitEdit({ taskId: task.id, field: field as EditableField }, raw)}
-            onCancel={onEndEdit}
-          />
+          isPredecessors ? (
+            // D-83：前置任务默认打开勾选面板（含文本模式切换），见 PredecessorCellEditor
+            <PredecessorCellEditor
+              task={task}
+              tasks={allTasks}
+              dependencies={dependencies}
+              commit={(raw) => onCommitEdit({ taskId: task.id, field: 'predecessors' }, raw)}
+              onCancel={onEndEdit}
+            />
+          ) : (
+            <WbsCellEditor
+              field={field as EditableField}
+              initialValue={editorInitialValue(field as EditableField, task, display)}
+              commit={(raw) =>
+                onCommitEdit({ taskId: task.id, field: field as EditableField }, raw)
+              }
+              onCancel={onEndEdit}
+            />
+          )
         ) : (
           <span className="block truncate">{display}</span>
         )}
+        {isPredecessors && editable && !isEditing ? (
+          // D-83 ⚙ 快速入口：hover 显示，单击打开任务详情抽屉并定位到「依赖」区
+          <button
+            type="button"
+            data-testid={`predecessor-drawer-link-${task.wbs}`}
+            title="打开任务详情：依赖"
+            aria-label="打开任务详情：依赖"
+            className="absolute top-0 right-0 z-10 flex h-4 w-4 items-center justify-center rounded bg-white/85 text-[10px] text-slate-400 opacity-0 hover:text-blue-600 group-hover:opacity-100"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenDetail(task.id, 'deps');
+            }}
+          >
+            ⚙
+          </button>
+        ) : null}
       </div>
     );
   };

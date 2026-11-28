@@ -165,7 +165,13 @@ describe('字段校验（M3-2）', () => {
   });
 });
 
-describe('前置任务编辑（M3-2）', () => {
+describe('前置任务编辑（M3-2 + D-83 双模式）', () => {
+  /** D-83：双击前置格默认打开勾选面板，切到文本模式按语法提交 */
+  function openPredTextEditor(wbs: string): void {
+    fireEvent.doubleClick(within(row(wbs)).getByTestId(`wbs-cell-predecessors-${wbs}`));
+    fireEvent.click(screen.getByTestId('predecessor-text-mode-toggle'));
+  }
+
   it('合法文本写入依赖并按 WBS 显示', async () => {
     await setup({
       tasks: [
@@ -173,7 +179,7 @@ describe('前置任务编辑（M3-2）', () => {
         { id: 'b', name: '任务二', duration: 2, order: 1 },
       ],
     });
-    fireEvent.doubleClick(within(row('2')).getByTestId('wbs-cell-predecessors-2'));
+    openPredTextEditor('2');
     fireEvent.change(editor('predecessors'), { target: { value: '1FS+0' } });
     fireEvent.keyDown(editor('predecessors'), { key: 'Enter' });
     const deps = useProjectStore.getState().project?.dependencies ?? [];
@@ -184,26 +190,31 @@ describe('前置任务编辑（M3-2）', () => {
       type: 'FS',
       lag: 0,
     });
-    expect(within(row('2')).getByTestId('wbs-cell-predecessors-2').textContent).toBe('1FS+0');
+    // D-83：单元格里还有 hover ⚙ 抽屉入口按钮，文本断言只看展示 span
+    const cellText = within(row('2')).getByTestId('wbs-cell-predecessors-2').querySelector('span');
+    expect(cellText?.textContent).toBe('1FS+0');
     // 调度重算：FS+0 → b 在 a 完成（01-06）后次个工作日开始
     expect(within(row('2')).getByTestId('wbs-cell-start-2').textContent).toBe('2026-01-07');
   });
 
-  it('语法非法红框不写入', async () => {
+  it('语法非法（教学式提示）不写入', async () => {
     await setup({
       tasks: [
         { id: 'a', name: '任务一' },
         { id: 'b', name: '任务二', order: 1 },
       ],
     });
-    fireEvent.doubleClick(within(row('2')).getByTestId('wbs-cell-predecessors-2'));
+    openPredTextEditor('2');
     fireEvent.change(editor('predecessors'), { target: { value: '1XX' } });
     fireEvent.keyDown(editor('predecessors'), { key: 'Enter' });
-    expect(screen.getByTestId('wbs-editor-error').textContent).toContain('语法非法');
+    // D-83 教学式：语法出路 + 下拉勾选出路
+    const message = screen.getByTestId('predecessor-error').textContent ?? '';
+    expect(message).toContain('语法非法');
+    expect(message).toContain('下拉勾选');
     expect(useProjectStore.getState().project?.dependencies).toHaveLength(0);
   });
 
-  it('自依赖与环依赖红框不写入', async () => {
+  it('自依赖与环依赖不写入', async () => {
     await setup({
       tasks: [
         { id: 'a', name: '任务一' },
@@ -212,24 +223,24 @@ describe('前置任务编辑（M3-2）', () => {
       deps: [{ predecessorId: 'a', successorId: 'b' }],
     });
     // a 的前置填 b（b 又依赖 a）→ 环
-    fireEvent.doubleClick(within(row('1')).getByTestId('wbs-cell-predecessors-1'));
+    openPredTextEditor('1');
     fireEvent.change(editor('predecessors'), { target: { value: '2FS' } });
     fireEvent.keyDown(editor('predecessors'), { key: 'Enter' });
-    expect(screen.getByTestId('wbs-editor-error').textContent).toContain('不能形成环');
+    expect(screen.getByTestId('predecessor-error').textContent).toContain('不能形成环');
     expect(useProjectStore.getState().project?.dependencies).toHaveLength(1);
   });
 
-  it('指向摘要任务红框不写入', async () => {
+  it('指向摘要任务不写入', async () => {
     await setup({
       tasks: [
         { id: 's', name: '摘要' },
         { id: 'c', name: '子任务', parentId: 's', order: 0 },
       ],
     });
-    fireEvent.doubleClick(within(row('1.1')).getByTestId('wbs-cell-predecessors-1.1'));
+    openPredTextEditor('1.1');
     fireEvent.change(editor('predecessors'), { target: { value: '1FS' } });
     fireEvent.keyDown(editor('predecessors'), { key: 'Enter' });
-    expect(screen.getByTestId('wbs-editor-error').textContent).toContain('摘要任务不能设置依赖');
+    expect(screen.getByTestId('predecessor-error').textContent).toContain('摘要任务不能设置依赖');
   });
 });
 

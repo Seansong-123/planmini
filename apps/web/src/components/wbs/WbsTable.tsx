@@ -276,6 +276,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                 <WbsRow
                   key={task.id}
                   task={task}
+                  allTasks={schedule?.tasks ?? []}
                   selected={task.id === selectedTaskId}
                   multiSelected={multiSelectedSet.has(task.id)}
                   dependencies={dependencies}

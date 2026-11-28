@@ -1,0 +1,119 @@
+OPT-9 验收报告（2026-11-28）
+需求：前置任务增强——①输入问题确诊与教学式提示 ②下拉勾选面板（D-83 主交付）
+③抽屉快速入口（D-83 次交付）（D-83，需求变更 15）
+==============================================================
+
+一、结论
+--------
+① 输入问题确诊：DONE（两类结论，均有测试钉住）。
+   · 校验正确拒绝（非 bug）：输入任务名称（如「奕派系统开发」）、引用不存在的编号。
+     错误提示改为教学式，指明两条出路（WBS 编号语法示例 / 改用下拉勾选），
+     data-testid=predecessor-error。
+   · 真 bug（已修）：中文分号「；」/ 全角「＋－」/ 编号与类型间内部空格——语义正确
+     却被整体拒绝 → parsePredecessorText 归一化容错（predecessorText.test.ts 确诊②③）。
+   · 连带发现并修复真 bug：formatPredecessorText 负滞后输出 `1SS+-1` 无法回读
+     （抽屉里设置负滞后后，单元格文本无法再编辑）→ 改输出 `1SS-1`，round-trip 测试钉住。
+② 下拉勾选面板：DONE。双击前置格默认打开（PredecessorCellEditor + PredecessorPanelPanes，
+  portal popover 360px 锚定单元格，滚动/缩放重算定位、越界水平钳制/垂直翻转）。
+  搜索 200ms 防抖（WBS/名称）、候选=除自身全部任务与里程碑、摘要候选禁勾+点击提示
+  「摘要任务不能设置依赖」（沿用 core 校验语义）、勾选默认 FS+0、类型/滞后（可负）/
+  移除就地修改；底部「文本模式」与面板数据互通（面板结果序列化到文本微调；文本解析
+  回面板映射为勾选，无法映射条目提示忽略、解析失败拦截切换）；确认（Enter/确定）走
+  既有 applyPredecessors 校验链（自依赖/重复/摘要端点/环）一次 updateProject 一条历史；
+  Esc/外点取消不写库；无改动确认不产历史。新增测试 17 例（WbsPredecessorPanel.test.tsx）。
+③ 抽屉快速入口：DONE。前置格 hover 右上角 ⚙（不开编辑器），单击 → 打开任务详情
+  抽屉并定位「依赖」区：uiStore.openTaskDetail(taskId,'deps') 新增 detailSection 分组
+  定位，TaskDetailDrawer 滚动到 detail-section-deps 后复位 detailSection；
+  data-testid=predecessor-drawer-link-{wbs}。
+
+质量门禁（全部退出码 0）：lint ✓ / typecheck ✓ / core 143×2 双时区 ✓ / exporter 32 ✓ /
+importer 34 ✓ / web 544（48 文件）✓ / build ✓ / verify:excel 38 ✓ / e2e 7 过 2 跳 ✓ /
+build:extension（经 release 路径）✓ / verify:extension 真机加载 ✓ /
+release:ext → v1.10.0 ✓。
+偶发失败取证：verify 第 2 轮 importer excelImport 1 例 5s 超时（并行高负载；importer
+包本次零改动），隔离复跑 12/12 通过（1.85s），第 3 轮整链全绿；断言未删改。
+环境发现（不修，留档）：本机 node v23.11.1 下 type stripping 的 import.meta.main 为
+undefined，`pnpm build:extension` 独立运行静默 no-op（脚本以 import.meta.main 作入口
+守卫）；release:ext 直调 buildExtension() 不受影响，产物有效。建议后续把守卫改为
+显式判断或去掉守卫（超出本次文件域，未动）。
+
+二、变更文件（16 个，+372/−48 行左右；详见 git diff）
+--------
+- apps/web/src/components/wbs/PredecessorCellEditor.tsx（新增，336 行）：
+  前置格双模式编辑器——面板/文本状态机、定位（fixed 锚定+clamp/翻转）、Esc（window
+  捕获）与外点取消、确认走 commit 校验链、无改动不产历史、摘要禁勾提示、模式互通映射。
+- apps/web/src/components/wbs/PredecessorPanelPanes.tsx（新增，214 行）：
+  面板窗格展示层（搜索/候选/已选列表/页脚 + 文本窗格；400 行约束拆分）。
+- apps/web/src/components/wbs/WbsRow.tsx：前置格接入 PredecessorCellEditor（替代
+  WbsCellEditor 文本路径）+ hover ⚙ 快速入口（onOpenDetail 增 section 参数）。
+- apps/web/src/components/wbs/WbsTable.tsx：向 WbsRow 传 allTasks（候选来源）。
+- apps/web/src/components/wbs/WbsEditor.tsx：isModalOpen 纳入 editingCell——面板焦点
+  落在按钮/checkbox（非表单控件）时，Enter/Tab 等不触发新增任务/升降级等结构操作。
+- apps/web/src/components/task/TaskDetailDrawer.tsx：detailSection 定位 effect
+  （scrollIntoView 存在才调用，jsdom 兼容；消费后复位）。
+- apps/web/src/store/uiStore.ts：TaskDetailSection 类型 + detailSection 状态 +
+  openTaskDetail 增可选 section + clearDetailSection；resetUiStoreForTests 同步。
+- apps/web/src/hooks/useWbsEditing.ts：parse-null 错误文案教学化（两种出路）。
+- apps/web/src/lib/predecessorText.ts：解析容错（全角「；＋－」、token 内空白）+
+  formatPredecessorText 负滞后修复 + 新增 serializeSelectedItems（面板确认序列化，
+  负滞后可回读）。
+- apps/web/src/lib/dependencyOps.ts：未知编号错误文案教学化（未找到编号 X + 两条出路）。
+- apps/web/src/lib/predecessorText.test.ts：确诊①-④ + 负滞后回读回归 + 旧文案断言更新。
+- apps/web/src/components/wbs/WbsPredecessorPanel.test.tsx（新增 17 例）。
+- apps/web/src/components/wbs/WbsEditing.test.tsx：前置 4 例适配双模式（切文本模式
+  再提交；错误断言迁移到 predecessor-error；教学文案断言）。
+- apps/web/src/components/wbs/WbsTable.test.tsx：1 例文本断言改为只看展示 span
+  （前置格新增 ⚙ 按钮，textContent 含按钮字符）。
+- apps/web/e2e/helpers.ts：editCell 对 predecessors 先切「文本模式」再按语法提交。
+- docs/USER-GUIDE.md：第 3 节重写——「设置前置任务的三种方式」（勾选面板/文本输入/
+  抽屉依赖区）+ 语法说明（含负滞后写法与容错范围）+ 教学提示说明。
+- DECISIONS.md：D-83；CHANGELOG.md：release:ext 自动写入 v1.10.0 段。
+
+三、测试
+--------
+新增用例 22 个：
+- predecessorText.test.ts：确诊①（名称输入=校验拒绝）、确诊②（全角符号容错）、
+  确诊③（内部空格容错）、确诊④（未知编号教学文案）+ 负滞后格式化回读回归（5 例）；
+  旧例「找不到 WBS 编码时报错」改为教学文案断言（1 例改写）。
+- WbsPredecessorPanel.test.tsx（17 例）：面板渲染与候选（自身排除/里程碑/摘要禁勾）、
+  搜索防抖过滤与无匹配占位、勾选默认 FS+0 确认写入并重算（2026-01-07）、类型/负滞后
+  修改写入、勾选取消与移除、既有前置映射与整体替换、无改动确认零历史、面板↔文本
+  互通（勾选→文本 1FS+0；文本 1SS+2; 3FF-1→面板；无法解析拦截切换；名称输入教学
+  提示不写库）、Esc/外点取消不写库、环依赖确认拒绝面板保持、⚙ 入口开抽屉定位依赖区
+  （detailTaskId/detailSection 置位与复位）。
+关键场景（全部真实跑过）：
+  · 用户场景复现：文本模式输入「奕派系统开发」→ predecessor-error 教学提示（语法
+    出路 + 下拉勾选出路），依赖不写入，面板保持打开；
+  · 勾选写入：勾选候选 1 → 确认 → 依赖 FS+0 落库 + 调度重算；
+  · 两模式互通：面板勾选 → 文本 1FS+0；文本 1SS+2; 3FF-1 → 面板映射 SS/FF 与滞后；
+  · 拒绝提示：环依赖确认被 applyPredecessors 拒绝，predecessor-error 显示环路径，
+    面板不关闭不写库。
+
+四、验证命令与退出码（最终源码状态）
+--------
+| 命令                    | 退出码 | 结果                                        |
+| pnpm verify             | 0      | lint+typecheck+core143×2+exporter32+importer34+web544+build |
+| pnpm verify:excel       | 0      | 38 例通过                                   |
+| pnpm e2e                | 0      | 7 passed / 2 skipped                        |
+| release:ext（20:37 执行）| 0     | v1.10.0：CHANGELOG 段+build+verify:extension+zip |
+| 重建产物（release 同路径 buildExtension，20:47）| 0 | 14 文件 manifest 1.10.0 无绝对路径引用 |
+| pnpm verify:extension   | 0      | 真机加载扩展+持久化全过                     |
+| dist-extension.zip      | -      | 20:47 由最终源码重打包（含 14 文件清单）     |
+注：release:ext 首次跑在 400 行拆分之前，随后按同一直调路径（buildExtension({zip:true})）
+用最终源码重建 dist-extension/ 与 zip 并复跑 verify:extension 通过；CHANGELOG 未重复
+递增版本（仍 1.10.0）。
+perf 假失败预案：本轮无 perf 断言失败；importer 5s 超时按同精神隔离复跑取证（见第一节）。
+
+五、风险与下一步
+--------
+- 面板定位用 fixed+rect 重算（滚动/缩放监听），极端频繁滚动下每帧重算一次 rect，
+  大项目（数百行）实测无明显卡顿；如后续发现抖动可换 IntersectionObserver 或
+  requestAnimationFrame 节流。
+- build:extension 独立 no-op（node 23.11 import.meta.main=undefined）属发布脚本隐患：
+  任何只跑 build:extension 的流程会拿旧产物而不报错。建议单独开小修（去掉守卫或改
+  `process.argv[1]` 比较），本次未越域处理。
+- 面板候选不分页（全量渲染于 max-h 滚动列表内），任务数 >500 时可考虑候选窗口化，
+  当前规模（模板 13–20 行）无感知。
+- e2e 主流程前置仍走文本模式（helpers 已适配）；可加一条「面板勾选→确认」的 e2e
+  真浏览器用例，进一步钉住 portal 定位在真实布局下的行为（本次单测+verify:extension
+  冒烟已覆盖基本链路）。

@@ -31,6 +31,9 @@ export interface EditingCell {
   field: EditableField;
 }
 
+/** 任务详情抽屉的目标分组（D-83 ⚙ 快速入口：前置任务格直达「依赖」区） */
+export type TaskDetailSection = 'basic' | 'deps' | 'advanced';
+
 const NOTICE_DURATION_MS = 4000;
 
 function clampPanelWidth(width: number): number {
@@ -47,6 +50,8 @@ interface UiStoreState {
   leftPanelWidth: number;
   /** 任务详情抽屉当前任务 ID（null = 关闭；UI 状态不进撤销历史） */
   detailTaskId: string | null;
+  /** 打开抽屉时要求定位到的分组（null = 顶部默认；定位消费后由 clearDetailSection 复位） */
+  detailSection: TaskDetailSection | null;
   /** 当前选中的依赖箭头 ID（null = 无；Delete 删除依赖用） */
   selectedDependencyId: string | null;
   /**
@@ -73,8 +78,10 @@ interface UiStoreState {
   resetColumnWidth(field: WbsColumnField): void;
   /** 把当前列宽写入 localStorage（拖拽松手时调用） */
   persistColumnWidths(): void;
-  /** 打开任务详情抽屉 */
-  openTaskDetail(taskId: string): void;
+  /** 打开任务详情抽屉（section 可选：定位到指定分组，如 ⚙ 入口直达「依赖」区） */
+  openTaskDetail(taskId: string, section?: TaskDetailSection | null): void;
+  /** 抽屉完成定位后复位 detailSection（下次打开回到顶部默认） */
+  clearDetailSection(): void;
   closeTaskDetail(): void;
   /** 选中/取消选中依赖箭头 */
   selectDependency(depId: string | null): void;
@@ -92,6 +99,7 @@ export const useUiStore = create<UiStoreState>()((set) => ({
   zoomLevel: 'day',
   leftPanelWidth: PANEL_DEFAULT_WIDTH,
   detailTaskId: null,
+  detailSection: null,
   selectedDependencyId: null,
   selectedTaskIds: [],
   columnWidths: loadColumnWidths(),
@@ -128,7 +136,10 @@ export const useUiStore = create<UiStoreState>()((set) => ({
 
   persistColumnWidths: () => saveColumnWidths(useUiStore.getState().columnWidths),
 
-  openTaskDetail: (taskId) => set({ detailTaskId: taskId }),
+  openTaskDetail: (taskId, section = null) =>
+    set({ detailTaskId: taskId, detailSection: section ?? null }),
+
+  clearDetailSection: () => set({ detailSection: null }),
 
   closeTaskDetail: () => set({ detailTaskId: null }),
 
@@ -161,6 +172,7 @@ export function resetUiStoreForTests(): void {
     zoomLevel: 'day',
     leftPanelWidth: PANEL_DEFAULT_WIDTH,
     detailTaskId: null,
+    detailSection: null,
     selectedDependencyId: null,
     selectedTaskIds: [],
     columnWidths: loadColumnWidths(),

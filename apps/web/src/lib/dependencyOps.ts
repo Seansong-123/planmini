@@ -29,7 +29,11 @@ export function applyPredecessors(params: ApplyPredecessorsParams): DependencyVa
   for (const item of parsed) {
     const predecessorId = wbsToId.get(item.wbs);
     if (predecessorId === undefined) {
-      return { ok: false, error: `找不到 WBS 编码 ${item.wbs}` };
+      // D-83 教学式提示：指明「输入 WBS 编号语法」与「改用下拉勾选」两条出路
+      return {
+        ok: false,
+        error: `未找到编号 ${item.wbs}——请输入 WBS 编号（如 1FS+0；多个用英文分号分隔）；或改用下拉勾选`,
+      };
     }
     if (predecessorId === taskId) {
       return { ok: false, error: '依赖不能指向自己' };

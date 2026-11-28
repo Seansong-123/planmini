@@ -40,7 +40,10 @@ function commitPredecessors(cell: EditingCell, raw: string): string | null {
   const context = findTask(cell.taskId);
   if (!context) return '任务不存在';
   const parsed = parsePredecessorText(raw);
-  if (parsed === null) return '语法非法，应为 WBS+类型+滞后，如 1FS+0; 2SS+1';
+  // D-83 教学式提示：指明「输入 WBS 编号语法」与「改用下拉勾选」两条出路
+  if (parsed === null) {
+    return '语法非法：请输入 WBS 编号+类型+滞后（如 1FS+0；多个用英文分号分隔）；或改用下拉勾选';
+  }
   const wbsToId = new Map<string, string>();
   const summaryIds = new Set<string>();
   for (const scheduled of context.schedule.tasks) {

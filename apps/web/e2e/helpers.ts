@@ -20,6 +20,11 @@ export async function editCell(
   value: string,
 ): Promise<void> {
   await page.getByTestId(`wbs-cell-${field}-${wbs}`).dblclick();
+  if (field === 'predecessors') {
+    // D-83：双击前置任务格默认打开勾选面板；e2e 主流程按文本语法提交，
+    // 先切到「文本模式」再填写
+    await page.getByTestId('predecessor-text-mode-toggle').click();
+  }
   const editor = page.getByTestId(`wbs-editor-${field}`);
   await editor.waitFor();
   await editor.fill(value);

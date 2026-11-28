@@ -26,6 +26,7 @@ export function WbsEditor({ scrollRef }: WbsEditorProps) {
   const notice = useUiStore((state) => state.notice);
   const clearNotice = useUiStore((state) => state.clearNotice);
   const detailOpen = useUiStore((state) => state.detailTaskId !== null);
+  const editingCell = useUiStore((state) => state.editingCell);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const tasks = projectTasks ?? [];
@@ -48,9 +49,11 @@ export function WbsEditor({ scrollRef }: WbsEditorProps) {
     [structure, tasks],
   );
 
+  // 编辑中（含 D-83 勾选面板）同样跳过全局快捷键：面板焦点可能落在按钮/checkbox
+  // 上（非表单控件），Enter/Tab 等不得触发新增任务、升降级等结构操作
   const isModalOpen = useCallback(
-    () => confirmDeleteId !== null || detailOpen,
-    [confirmDeleteId, detailOpen],
+    () => confirmDeleteId !== null || detailOpen || editingCell !== null,
+    [confirmDeleteId, detailOpen, editingCell],
   );
 
   useKeyboardShortcuts(structure, { onRequestDelete: handleRequestDelete, isModalOpen });

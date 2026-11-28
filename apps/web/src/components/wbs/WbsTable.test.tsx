@@ -95,7 +95,9 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
     });
     expect(within(row('2')).getByTestId('wbs-cell-type-2').textContent).toBe('里程碑');
     expect(within(row('2')).getByTestId('wbs-cell-duration-2').textContent).toBe('0');
-    expect(within(row('2')).getByTestId('wbs-cell-predecessors-2').textContent).toBe('1FS+0');
+    // D-83：前置格含 hover ⚙ 抽屉入口按钮，文本断言只看展示 span
+    const predCell = within(row('2')).getByTestId('wbs-cell-predecessors-2');
+    expect(predCell.querySelector('span')?.textContent).toBe('1FS+0');
   });
 
   it('摘要行加粗浅灰底，子任务显示 WBS 子编码', async () => {
