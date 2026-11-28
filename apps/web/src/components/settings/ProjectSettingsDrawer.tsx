@@ -3,10 +3,13 @@
  * 项目名称、开始日期、工作日勾选（周一~周日）、节假日增删（单日/按日期范围/法定带入）、
  * 每日工时展示。所有修改走 updateProject → 自动重算 schedule 并触发自动保存。
  * 范围添加与法定带入均为一次 updateProject 写入（一条历史，可撤销），见 D-81。
+ * 底部展示应用版本（D-82）：版本号构建时经 define 注入，真值源为 CHANGELOG.md 顶部
+ * 版本段，扩展与网页版同一份文案（PlanMini v{版本}），用于核对两边是否同步。
  */
 import { useState } from 'react';
 import type { ISODate, Project } from '@planmini/core';
 import { expandDateRange, mergeHolidayDates } from '../../data/legalHolidaysCN';
+import { getAppVersion } from '../../lib/appVersion';
 import { Dialog } from '../common/Dialog';
 import { LegalHolidayImportDialog } from './LegalHolidayImportDialog';
 import { useProjectStore } from '../../store/projectStore';
@@ -299,6 +302,13 @@ export function ProjectSettingsDrawer({ open, onClose }: ProjectSettingsDrawerPr
               </ul>
             </div>
           </div>
+
+          <p
+            className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500"
+            data-testid="app-version"
+          >
+            {`PlanMini v${getAppVersion()}`}
+          </p>
         </aside>
       </div>
 

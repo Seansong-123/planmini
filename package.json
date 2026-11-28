@@ -21,6 +21,7 @@
     "check:offline": "node scripts/offline-check.ts",
     "build:extension": "node scripts/build-extension.ts",
     "verify:extension": "node scripts/verify-extension.ts",
+    "release:ext": "node scripts/release-extension.ts",
     "format": "prettier --write .",
     "perf": "node scripts/perf-benchmark.ts",
     "fetch:mpp": "python3 scripts/fetch-mpp-converter.py",

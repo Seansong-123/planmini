@@ -2,13 +2,17 @@
  * MV3 扩展打包（D-77）：pnpm build:extension
  *
  * 1) vite 扩展模式构建（apps/web/vite.extension.config.ts：base './' 相对路径、
- *    禁用 vite-plugin-pwa、define 注入 HashRouter 开关）；
- * 2) 拷贝 apps/web/extension/manifest.json 与 background.js 进产物
- *    （D-78：background.js 是 MV3 service worker，action.onClicked 点图标开新标签页，
- *    取代 D-77 的 default_popup=index.html popup 形态）；
+ *    禁用 vite-plugin-pwa、define 注入 HashRouter 开关与版本显示）；
+ * 2) 拷贝 apps/web/extension/background.js 进产物，manifest.json 由模板解析后
+ *    注入 CHANGELOG.md 顶部版本再写盘（D-82：版本真值源是 CHANGELOG 顶部版本段，
+ *    无版本段 / 格式非法 → 构建失败防呆，不允许静默用模板里的占位版本）；
  * 3) 生成扩展图标（16/32/48/128，复用 gen:icons 的纯 Node PNG 渲染，零新增依赖）；
- * 4) 产物断言（manifest 结构合法、文件齐全无 PWA SW 残留、全文无以 / 开头的资源引用）；
+ * 4) 产物断言（manifest 结构合法、文件齐全无 PWA SW 残留、全文无以 / 开头的资源引用、
+ *    写盘后的 manifest.json 版本与 CHANGELOG 一致）；
  * 5) 可选 zip（系统 zip 命令，缺失时跳过并提示）→ dist-extension.zip（gitignored）。
+ *
+ * D-82：buildExtension / zipExtension 导出供 release-extension.ts 编排
+ * （CHANGELOG 更新 → build → verify:extension → zip），自身仍可独立运行。
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -21,7 +25,9 @@ import {
 } from 'node:fs';
 import { join, relative } from 'node:path';
 import { renderIcon } from './generate-pwa-icons.ts';
+import { parseLatestVersion } from './lib/changelog.ts';
 import {
+  applyManifestVersion,
   assertArtifactFiles,
   assertManifestReferences,
   findAbsoluteAssetRefs,
@@ -34,12 +40,22 @@ const WEB_DIR = join(ROOT, 'apps', 'web');
 const DIST_DIR = join(WEB_DIR, 'dist-extension');
 const MANIFEST_SRC = join(WEB_DIR, 'extension', 'manifest.json');
 const BACKGROUND_SRC = join(WEB_DIR, 'extension', 'background.js');
+const CHANGELOG_PATH = join(ROOT, 'CHANGELOG.md');
 const ICON_SIZES = [16, 32, 48, 128] as const;
 const TEXT_EXTENSIONS = new Set(['.html', '.js', '.cjs', '.mjs', '.css', '.json']);
 
 interface ArtifactSnapshot {
   paths: string[];
   textFiles: Map<string, string>;
+}
+
+export interface ExtensionBuildResult {
+  /** 注入产物 manifest 的版本号（= CHANGELOG 顶部版本） */
+  version: string;
+  /** 产物文件数 */
+  fileCount: number;
+  /** 是否成功产出 dist-extension.zip */
+  zipped: boolean;
 }
 
 function runViteBuild(): void {
@@ -50,10 +66,17 @@ function runViteBuild(): void {
   );
 }
 
-function copyManifest(): ExtensionManifest {
-  const manifest = parseManifest(readFileSync(MANIFEST_SRC, 'utf8'));
-  copyFileSync(MANIFEST_SRC, join(DIST_DIR, 'manifest.json'));
+/** 解析 manifest 模板并注入 CHANGELOG 顶部版本，写盘产物 manifest.json + background.js */
+function writeManifest(): ExtensionManifest {
+  const changelogVersion = parseLatestVersion(readFileSync(CHANGELOG_PATH, 'utf8'));
+  const template = parseManifest(readFileSync(MANIFEST_SRC, 'utf8'));
+  const manifest = applyManifestVersion(template, changelogVersion);
+  writeFileSync(join(DIST_DIR, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   copyFileSync(BACKGROUND_SRC, join(DIST_DIR, 'background.js'));
+  console.info(
+    `[build-extension] manifest.version 注入 CHANGELOG 顶部版本：${changelogVersion}` +
+      '（模板占位版本不再生效）',
+  );
   return manifest;
 }
 
@@ -98,6 +121,13 @@ function collectArtifact(): ArtifactSnapshot {
 function assertArtifact(manifest: ExtensionManifest, snapshot: ArtifactSnapshot): void {
   assertArtifactFiles(snapshot.paths);
   assertManifestReferences(manifest, snapshot.paths);
+  // D-82：写盘后的 manifest.json 必须仍是合法结构且版本与注入值一致（防手滑改写）
+  const onDisk = parseManifest(readFileSync(join(DIST_DIR, 'manifest.json'), 'utf8'));
+  if (onDisk.version !== manifest.version) {
+    throw new Error(
+      `产物 manifest.json 版本 ${onDisk.version} ≠ 注入版本 ${manifest.version}（写盘后被改动）`,
+    );
+  }
   const violations = findAbsoluteAssetRefs(snapshot.textFiles);
   if (violations.length > 0) {
     const detail = violations
@@ -110,7 +140,8 @@ function assertArtifact(manifest: ExtensionManifest, snapshot: ArtifactSnapshot)
   }
 }
 
-function makeZip(): boolean {
+/** 打包 zip（系统 zip 命令；缺失时跳过并提示） */
+export function zipExtension(): boolean {
   const zipPath = join(ROOT, 'dist-extension.zip');
   try {
     execFileSync('zip', ['-r', '-q', zipPath, '.'], { cwd: DIST_DIR, stdio: 'pipe' });
@@ -124,24 +155,29 @@ function makeZip(): boolean {
   }
 }
 
-function main(): void {
+export function buildExtension(options: { zip?: boolean } = {}): ExtensionBuildResult {
+  const zip = options.zip ?? true;
   console.info('[build-extension] 1/5 vite 扩展模式构建（base ./ / 无 PWA / HashRouter）…');
   runViteBuild();
-  console.info('[build-extension] 2/5 拷贝 manifest.json + background.js …');
-  const manifest = copyManifest();
+  console.info('[build-extension] 2/5 注入版本并写盘 manifest.json + background.js …');
+  const manifest = writeManifest();
   console.info('[build-extension] 3/5 生成扩展图标 …');
   writeExtensionIcons();
   console.info('[build-extension] 4/5 产物断言 …');
   const snapshot = collectArtifact();
   assertArtifact(manifest, snapshot);
-  console.info(`[build-extension] 断言通过：${snapshot.paths.length} 个文件，无绝对路径引用`);
-  console.info('[build-extension] 5/5 打包 zip …');
-  const zipped = makeZip();
+  console.info(
+    `[build-extension] 断言通过：${snapshot.paths.length} 个文件，manifest.version=${manifest.version}，无绝对路径引用`,
+  );
+  const zipped = zip ? zipExtension() : false;
   console.info(
     zipped
       ? '[build-extension] 完成：apps/web/dist-extension/ + dist-extension.zip'
       : '[build-extension] 完成：apps/web/dist-extension/',
   );
+  return { version: manifest.version, fileCount: snapshot.paths.length, zipped };
 }
 
-main();
+if (import.meta.main) {
+  buildExtension();
+}

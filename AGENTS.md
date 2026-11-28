@@ -39,3 +39,6 @@ React 18+ / TypeScript strict / Vite / Tailwind / Zustand + Immer / Dexie / Exce
 
 ## 完成任务
 更新 TASKS.md -> git commit -> 按主文档 13.5 格式汇报。
+需求收口发布（D-82）：涉及产品功能/缺陷修复的需求收口后，必须运行
+`pnpm release:ext --type=minor|patch --note="D-8x 摘要"`（版本规则：minor=功能、patch=修复）
+更新 CHANGELOG 与扩展产物，再把 CHANGELOG 与代码一起 commit；release 命令不自动 commit。

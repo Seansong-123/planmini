@@ -74,7 +74,9 @@ pnpm demo:sample      # 用同一 Profile 打开演示（样例已在列表）
 - **零服务（浏览器扩展）**：`pnpm build:extension` 可把 PlanMini 打包成
   Chrome / Edge MV3 扩展，公司电脑开开发者模式加载后点工具栏图标即在新标签页
   打开应用，不需要任何本地服务；数据与网页版互相独立，迁移走「导出 JSON → 导入」。
-  打包与部署步骤见 `docs/EXTENSION.md`。
+  打包与部署步骤见 `docs/EXTENSION.md`。需求迭代发版走
+  `pnpm release:ext --type=minor|patch --note="D-8x 摘要"`（版本记 CHANGELOG.md，
+  扩展与网页版版本同源注入）。
 
 ## 常用命令
 

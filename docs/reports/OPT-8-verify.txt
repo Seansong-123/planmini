@@ -1,0 +1,117 @@
+OPT-8 验收报告（2026-11-28）
+需求：建立发布机制——每次需求迭代自动更新浏览器扩展并记录 release note（D-82）
+==============================================================================
+
+一、结论
+--------
+DONE。版本真值源收敛到 CHANGELOG.md 顶部版本段：扩展产物 manifest.version 与
+网页版应用版本均在构建时从顶部版本注入（无版本段 / 格式非法 → 构建失败防呆，
+不允许静默回退模板占位版本）；发布走 `pnpm release:ext --type=minor|patch
+--note="D-8x 摘要"`（更新 CHANGELOG → build:extension → verify:extension → zip，
+不自动 commit，失败还原 CHANGELOG 原文）。本次真实发布 1.8.0 → 1.9.0 一次通过。
+质量门禁全绿：lint ✓ / typecheck ✓ / core 143×2 双时区 ✓ / exporter 32 ✓ /
+importer 34 ✓ / web 522 ✓ / build ✓ / verify:excel 38 ✓ / e2e 7 过 2 跳 ✓ /
+verify:mpp 30 PASS 0 FAIL ✓ / verify:extension 真机全过 ✓。无 perf 假失败。
+
+二、版本规则与本次发布
+--------------------
+规则（写入 CHANGELOG.md 头部）：minor（x.Y.0）= 新功能 / 需求迭代；
+patch（x.y.Z）= 缺陷修复，不新增功能。顶部首个「## [x.y.z] - YYYY-MM-DD」
+即当前发布版本。
+回填分配（1.0.0~1.8.0，D-82 倒推补录——D-77 引入 manifest 时版本停留在 1.0.0，
+D-73~D-81 期间未随迭代递增）：
+  1.0.0  初版 M0~M8（需求变更 1~4/6 即 D-67~D-70/D-72 并入初版；D-71 修复入 Fixed）
+  1.1.0  D-73 甘特导出轴并入今天          （功能→minor）
+  1.2.0  D-74 免终端启动/停止脚本          （功能→minor）
+  1.2.1  WBS 计算关键列真实判定修复         （缺陷→patch）
+  1.3.0  D-75 内置项目模板                 （功能→minor）
+  1.4.0  D-76 进度填充拖拽                 （功能→minor）
+  1.5.0  D-77 MV3 扩展打包                 （功能→minor）
+  1.5.1  D-78 扩展点击改新标签页            （缺陷修复→patch）
+  1.6.0  D-79 批量升降级                   （功能→minor）
+  1.7.0  D-80 MPXJ 本地转换器              （功能→minor）
+  1.8.0  D-81 节假日增强                   （功能→minor）
+本次发布：1.9.0（minor，D-82 发布机制本身），CHANGELOG 新增段落原文：
+
+## [1.9.0] - 2026-11-28
+### Added
+- D-82 发布机制：扩展版本号改由 CHANGELOG.md 顶部版本构建时注入（缺版本/格式非法
+  构建失败防呆）；新增 pnpm release:ext 发布命令（更新 CHANGELOG → build:extension
+  → verify:extension → zip，不自动 commit）；项目设置抽屉底部显示 PlanMini v{版本}
+  （构建时 define 注入，扩展与网页版同源同步）
+
+（由 `pnpm release:ext --type=minor --note="D-82 发布机制：…"` 自动插入，日期取当天。）
+
+三、变更文件
+--------
+- CHANGELOG.md（新增）：版本规则头部 + 1.0.0~1.8.0 回填 + 本次 1.9.0 发布段；
+- scripts/lib/changelog.ts（新增，纯函数零 IO）：parseLatestVersion（首个「## 」
+  二级标题必须为完整版本段，缺方括号/两段版本/非 ISO 日期/[Unreleased] 一律抛
+  ChangelogError——比跳过继续找更防呆）、bumpVersion、insertVersionSection
+  （收掉旧段前空行统一间距、重复版本拒绝）；三方共用：build-extension /
+  release-extension / apps/web 两个 vite 配置；
+- scripts/lib/changelog.test.ts（新增，17 例）：合法/非法/空、bump 进位、插入段
+  间距与 Added/Fixed 分节、重复版本、真实仓库 CHANGELOG 可解析守卫；
+- scripts/lib/extension-artifact.ts：+applyManifestVersion（版本注入纯函数，
+  1~4 段点分整数防呆，不改入参）；
+- scripts/build-extension.ts：copyManifest → writeManifest（解析模板 + 注入
+  CHANGELOG 顶部版本写盘）；产物断言增「写盘 manifest 再解析、版本=注入值」；
+  导出 buildExtension(options)/zipExtension + import.meta.main 守卫（CLI 行为不变）；
+- scripts/release-extension.ts（新增）：parseArgs 读 --type/--note，编排骨架见标题；
+  失败还原 CHANGELOG 原文（原子发布）；
+- scripts/verify-extension.ts：断言 0) 产物 manifest.version 与 CHANGELOG 顶部一致
+  （静态读盘）+ 真机 getManifest().version 再核对；
+- scripts/build-extension.test.ts：+4 例（注入不改入参/写盘等价回读/非法版本拒绝/
+  模板占位版本不再是约束）；
+- package.json：+release:ext；
+- apps/web/src/lib/appVersion.ts（新增）：getAppVersion()，define 注入优先，
+  单测缺省回退 0.0.0-dev；
+- apps/web/src/globals.d.ts：+VITE_PLANMINI_APP_VERSION 类型；
+- apps/web/vite.config.ts：define 注入主构建版本（读仓库根 CHANGELOG，构建期失败
+  防呆）；vite.extension.config.ts 经 ...baseConfig.define 继承同源版本；
+- apps/web/src/components/settings/ProjectSettingsDrawer.tsx：底部版本行
+  （data-testid=app-version，「PlanMini v{版本}」——扩展与网页版同一份文案，
+  与规格「网页版也显示，无需区分」一致；规格字面中的「（扩展构建）」按此语义
+  不进 UI 文案，避免网页版误标）；
+- apps/web/src/components/settings/ProjectSettingsDrawer.test.tsx：+2 例
+  （vi.stubEnv 注入态显示 PlanMini v9.9.9 / 未注入回退占位）；
+- AGENTS.md「完成任务」：+需求收口发布纪律条；docs/EXTENSION.md：打包/更新流程/
+  技术要点三节改写；README 扩展条目 +release:ext 一句；
+- DECISIONS.md D-82 由主会话记（本报告不代记）。
+
+四、验证证据（2026-11-28，全部退出码 0）
+--------
+- pnpm verify            EXIT=0（lint ✓；typecheck 含 scripts tsc ✓；
+                         core 143×2 / exporter 32 / importer 34 / web 522 ✓；build ✓）
+- pnpm verify:excel      EXIT=0（scripts 3 文件 38 例：verify-excel 1 +
+                         build-extension 20 + changelog 17）
+- pnpm release:ext …     EXIT=0（1/4 CHANGELOG 1.8.0→1.9.0；2/4 注入
+                         manifest.version=1.9.0、断言 14 文件；3/4 verify:extension
+                         真机全过：产物/CHANGELOG 一致 PASS、getManifest().version=1.9.0
+                         PASS、SW/popup 形态 PASS、渲染/新建/HashRouter/刷新持久 PASS；
+                         4/4 zip 重打包 dist-extension.zip 1.3MB）
+- pnpm e2e               EXIT=0（7 passed / 2 skipped，Chromium/WebKit/Firefox）
+- pnpm verify:mpp        EXIT=0（PASS=30 FAIL=0，mpxj 16.11.0）
+- 复跑 pnpm build        EXIT=0（主构建 dist 同步 1.9.0：bundle 内含「PlanMini v」
+                         文案，VITE_PLANMINI_APP_VERSION 键 0 处残留=define 真替换）
+- 抽屉版本显示断言：ProjectSettingsDrawer.test「底部显示构建注入的版本号」
+  （stubEnv 9.9.9 → 文本 PlanMini v9.9.9）+ 回退态 0.0.0-dev。
+
+五、以后每轮迭代的发布流程（3 步）
+--------
+1. 需求收口、全量验证通过后：pnpm release:ext --type=minor|patch --note="D-8x 摘要"
+   （自动记 CHANGELOG + 重打扩展产物 + 真机验证 + zip；失败自动还原 CHANGELOG）；
+2. git commit（CHANGELOG 与代码一起，release 不自动 commit）；
+3. 把 dist-extension.zip 拷去公司电脑解压覆盖，chrome://extensions 点「重新加载」；
+   扩展内项目设置抽屉底部可核对「PlanMini v{版本}」与 CHANGELOG 是否一致。
+
+六、风险与边界
+--------
+- 主构建 / dev / e2e 现在依赖仓库根 CHANGELOG.md 存在且格式合法（vite.config
+  构建期读取）——CHANGELOG 被删或顶部版本段写坏时 pnpm build 会带明确报错失败，
+  属防呆设计而非回归；DECISIONS.md 已列为主会话待记项（本执行不碰）。
+- manifest 模板（apps/web/extension/manifest.json）version 字段从 D-82 起仅为
+  占位（build-extension.test 钉住 1.0.0），真实版本一律以产物注入为准；手工改
+  模板版本号不再生效。
+- 插入段日期取本机时区当天（todayLocal），同一版本号重复发布会拒绝（先 commit
+  上一次发布），防 CHANGELOG 双段同号。

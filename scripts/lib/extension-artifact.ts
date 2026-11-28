@@ -143,6 +143,21 @@ function requireHostPermissions(m: Record<string, unknown>): string[] {
   return list;
 }
 
+/**
+ * D-82：构建时把 CHANGELOG.md 顶部版本写入 manifest（返回新对象，不改入参）。
+ * manifest 模板的 version 字段自 D-82 起不再是版本真值源——真值源是 CHANGELOG 顶部版本段，
+ * 模板里的值仅为占位（构建必被此函数覆盖）。
+ */
+export function applyManifestVersion(
+  manifest: ExtensionManifest,
+  version: string,
+): ExtensionManifest {
+  if (!VERSION_PATTERN.test(version)) {
+    throw new ManifestError(`注入版本非法：「${version}」（须为 1~4 段点分整数）`);
+  }
+  return { ...manifest, version };
+}
+
 /** 解析并收窄 manifest.json 文本；任何结构违规抛 ManifestError */
 export function parseManifest(raw: string): ExtensionManifest {
   let parsed: unknown;

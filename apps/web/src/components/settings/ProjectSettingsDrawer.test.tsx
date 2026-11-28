@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectRepository } from '../../db/projectRepository';
+import { getAppVersion } from '../../lib/appVersion';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
 import { ProjectSettingsDrawer } from './ProjectSettingsDrawer';
 
@@ -270,5 +271,24 @@ describe('ProjectSettingsDrawer 带入法定节假日（D-81）', () => {
     expect(note).toContain('暂不支持标记为工作日');
     expect(note).toContain('2026-02-14');
     expect(note).toContain('手动补齐工期');
+  });
+});
+
+describe('ProjectSettingsDrawer 版本显示（D-82）', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('底部显示构建注入的版本号（真值源 CHANGELOG 顶部版本，define 注入）', () => {
+    vi.stubEnv('VITE_PLANMINI_APP_VERSION', '9.9.9');
+    renderDrawer();
+    const version = screen.getByTestId('app-version');
+    expect(version.textContent).toBe('PlanMini v9.9.9');
+  });
+
+  it('未注入时回退占位版本（单测环境不注入，主构建/扩展构建恒有真值）', () => {
+    expect(getAppVersion()).toBe('0.0.0-dev');
+    renderDrawer();
+    expect(screen.getByTestId('app-version').textContent).toBe('PlanMini v0.0.0-dev');
   });
 });

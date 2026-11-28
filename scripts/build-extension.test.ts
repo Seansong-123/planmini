@@ -6,7 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parseLatestVersion } from './lib/changelog.ts';
 import {
+  applyManifestVersion,
   assertArtifactFiles,
   assertManifestReferences,
   findAbsoluteAssetRefs,
@@ -16,6 +18,8 @@ import {
 
 /** 真实 manifest 模板路径（apps/web/extension/manifest.json） */
 const MANIFEST_PATH = join(import.meta.dirname, '..', 'apps', 'web', 'extension', 'manifest.json');
+/** 真实仓库 CHANGELOG（构建版本号的真值源，D-82） */
+const CHANGELOG_PATH = join(import.meta.dirname, '..', 'CHANGELOG.md');
 
 /** 合成产物文件清单（与 build-extension.ts 实际产出结构一致） */
 function syntheticPaths(): string[] {
@@ -164,6 +168,37 @@ describe('产物文件清单', () => {
     expect(() => assertArtifactFiles([...syntheticPaths(), 'registerSW-abc.js'])).toThrow(
       /Service Worker/,
     );
+  });
+});
+
+describe('版本注入（D-82：产物 manifest.version = CHANGELOG 顶部版本）', () => {
+  it('applyManifestVersion 覆盖版本且不改入参', () => {
+    const template = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
+    const injected = applyManifestVersion(template, '9.9.9');
+    expect(injected.version).toBe('9.9.9');
+    expect(template.version).toBe('1.0.0'); // 模板占位版本不被原地修改
+  });
+
+  it('注入产物可再经 parseManifest 结构校验（写盘前防呆等价）', () => {
+    const template = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
+    const version = parseLatestVersion(readFileSync(CHANGELOG_PATH, 'utf8'));
+    const roundTrip = parseManifest(JSON.stringify(applyManifestVersion(template, version)));
+    expect(roundTrip.version).toBe(version);
+    expect(roundTrip.name).toBe('PlanMini 项目管理');
+    expect(roundTrip.host_permissions).toEqual(['http://127.0.0.1:8377/*']);
+  });
+
+  it('注入非法版本拒绝（CHANGELOG 版本先经 parseLatestVersion 保证三段数字）', () => {
+    const template = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
+    expect(() => applyManifestVersion(template, '1.0.0.0.0')).toThrow(/注入版本非法/);
+    expect(() => applyManifestVersion(template, 'not-a-version')).toThrow(/注入版本非法/);
+  });
+
+  it('真实 CHANGELOG 顶部版本与模板占位版本不同也必须可注入（版本真值源已移交）', () => {
+    const template = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'));
+    const version = parseLatestVersion(readFileSync(CHANGELOG_PATH, 'utf8'));
+    // 模板 version 是占位（构建必被覆盖），不应成为任何一次发布的实际版本约束
+    expect(() => applyManifestVersion(template, version)).not.toThrow();
   });
 });
 

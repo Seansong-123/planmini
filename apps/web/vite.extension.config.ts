@@ -14,7 +14,10 @@ import baseConfig from './vite.config';
  *   键用 import.meta.env.VITE_PLANMINI_ROUTER 成员表达式——esbuild 0.21.5 不接受
  *   「typeof X」式 define 键（实测报 must be a valid identifier）；主构建未定义该
  *   环境变量（undefined ≠ 'hash'），运行时仍走 BrowserRouter；
- * - 产物输出 dist-extension/（gitignored），由 scripts/build-extension.ts 补 manifest / 图标并断言。
+ * - 版本显示（D-82）：VITE_PLANMINI_APP_VERSION 经 ...baseConfig.define 继承
+ *   （基础配置从 CHANGELOG.md 顶部读取注入），与网页版同一真值源；
+ * - 产物输出 dist-extension/（gitignored），由 scripts/build-extension.ts 注入
+ *   CHANGELOG 版本写盘 manifest / 生成图标并断言。
  */
 export default defineConfig({
   ...baseConfig,

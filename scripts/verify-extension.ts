@@ -3,6 +3,8 @@
  *
  * Playwright 持久上下文 + --disable-extensions-except/--load-extension 真实加载
  * apps/web/dist-extension，断言：
+ * 0) D-82：产物 manifest.version 与 CHANGELOG.md 顶部版本一致（静态读盘），
+ *    真机 chrome.runtime.getManifest().version 再次核对；
  * 1) chrome://extensions 里扩展为 UNPACKED + ENABLED（走 chrome.developerPrivate）；
  * 2) 扩展页面 evaluate chrome.runtime.getManifest()（CDP 注入不受页面 CSP 限制）：
  *    background.service_worker === 'background.js' 且 action.default_popup 为 undefined
@@ -15,11 +17,31 @@
  * 环境不支持时以非零退出码结束，降级方案见 docs/EXTENSION.md（产物断言 + 人工加载）。
  */
 import { chromium, type BrowserContext, type Page } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseLatestVersion } from './lib/changelog.ts';
+import { parseManifest } from './lib/extension-artifact.ts';
 
-const DIST_DIR = join(import.meta.dirname, '..', 'apps', 'web', 'dist-extension');
+const ROOT = join(import.meta.dirname, '..');
+const DIST_DIR = join(ROOT, 'apps', 'web', 'dist-extension');
+const CHANGELOG_PATH = join(ROOT, 'CHANGELOG.md');
+
+/** D-82：CHANGELOG 顶部版本（版本真值源）与产物 manifest.json 读盘版本必须一致 */
+function assertArtifactVersionMatchesChangelog(): string {
+  const expected = parseLatestVersion(readFileSync(CHANGELOG_PATH, 'utf8'));
+  const manifest = parseManifest(readFileSync(join(DIST_DIR, 'manifest.json'), 'utf8'));
+  if (manifest.version !== expected) {
+    fail(
+      `产物 manifest.version=${manifest.version} 与 CHANGELOG 顶部版本 ${expected} 不一致` +
+        '（版本真值源是 CHANGELOG 顶部版本段；先跑 pnpm build:extension 再验证）',
+    );
+  }
+  console.info(
+    `[verify-extension] PASS 产物 manifest.version=${manifest.version} 与 CHANGELOG 顶部版本一致`,
+  );
+  return expected;
+}
 
 interface DeveloperPrivateExtension {
   id: string;
@@ -74,8 +96,9 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-/** getManifest 里只取本验证关心的两个字段（evaluate 传函数，不传字符串——CSP 无 eval） */
+/** getManifest 里只取本验证关心的字段（evaluate 传函数，不传字符串——CSP 无 eval） */
 interface ManifestProbe {
+  version: string | undefined;
   serviceWorker: string | undefined;
   defaultPopup: string | undefined;
 }
@@ -85,6 +108,7 @@ interface ChromeRuntimeManifestWindow {
   chrome: {
     runtime: {
       getManifest: () => {
+        version?: string;
         background?: { service_worker?: string };
         action: { default_popup?: string };
       };
@@ -92,17 +116,31 @@ interface ChromeRuntimeManifestWindow {
   };
 }
 
-/** D-78 真机 manifest 断言：SW 指向 background.js 且 popup 已移除（点图标开新标签页的前提） */
-async function assertExtensionManifest(page: Page, origin: string): Promise<void> {
+/** D-78 真机 manifest 断言：SW 指向 background.js 且 popup 已移除（点图标开新标签页的前提）；D-82 增版本一致 */
+async function assertExtensionManifest(
+  page: Page,
+  origin: string,
+  expectedVersion: string,
+): Promise<void> {
   await page.goto(`${origin}/index.html`);
   const probe = await page.evaluate((): ManifestProbe => {
     const win = window as unknown as ChromeRuntimeManifestWindow;
     const manifest = win.chrome.runtime.getManifest();
     return {
+      version: manifest.version,
       serviceWorker: manifest.background?.service_worker,
       defaultPopup: manifest.action.default_popup,
     };
   });
+  if (probe.version !== expectedVersion) {
+    fail(
+      `真机 getManifest().version=${String(probe.version)} 与 CHANGELOG 顶部版本 ${expectedVersion} 不一致` +
+        '（扩展与 CHANGELOG 版本必须同步）',
+    );
+  }
+  console.info(
+    `[verify-extension] PASS getManifest().version=${probe.version}（= CHANGELOG 顶部版本）`,
+  );
   if (probe.serviceWorker !== 'background.js') {
     fail(
       `getManifest().background.service_worker 应为 'background.js'，实际：${String(probe.serviceWorker)}` +
@@ -154,6 +192,7 @@ async function assertCreateAndPersist(page: Page, origin: string): Promise<void>
 }
 
 async function main(): Promise<void> {
+  const expectedVersion = assertArtifactVersionMatchesChangelog();
   const profileDir = mkdtempSync(join(tmpdir(), 'planmini-ext-verify-'));
   const context = await launchContext(profileDir);
   const pageErrors: string[] = [];
@@ -168,7 +207,7 @@ async function main(): Promise<void> {
 
     const appPage = await context.newPage();
     appPage.on('pageerror', (error) => pageErrors.push(String(error)));
-    await assertExtensionManifest(appPage, origin);
+    await assertExtensionManifest(appPage, origin, expectedVersion);
     await assertRendered(appPage, origin);
     await assertCreateAndPersist(appPage, origin);
 
