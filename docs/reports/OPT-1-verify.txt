@@ -86,3 +86,40 @@ apps/web           381 passed（新增 35：开始/完成编辑 12、关键列�
   曾被扫描导致 lint 误报 972 错）。
 - docs：USER-GUIDE.md 3/4/5/12 节、README.md 功能清单与 verify:excel 断言数
   （38→40）、TASKS.md OPT-1 四条 + 需求 5 补记。
+
+================================================================
+验收补记（同日追加，2026-11-28）
+================================================================
+【P2 快修：列宽拖拽热区被裁剪】
+- 根因：WbsTable 列头容器 overflow-hidden + resizer right:-3 外伸 3px 被裁，
+  实际可命中只剩内侧 3px。
+- 修复：热区改为 right-0、w-2（8px，恰覆盖列头右内边距），完全在容器内，
+  不依赖溢出绘制，不遮挡列名文本。
+- 回归测试：WbsColumnResize.test 断言全部 11 列 resizer right 偏移非负 +
+  父容器保留 overflow-hidden + 热区 w-2（jsdom 无布局，结构钉住）。
+
+【需求 6：甘特图导出 PNG/SVG（D-72）】
+- 模块：apps/web/src/lib/ganttSvg.ts（重排版 SVG，纯字符串、无 DOM 依赖）+
+  ganttImageExport.ts（Image+canvas 光栅化、scale 钳制、文件名）+
+  components/layout/ExportImageMenu.tsx（顶栏菜单）。零新增依赖。
+- 三命令退出码：verify=0（单测 616 全绿，较上版 +26）、verify:excel=0（40 项）、
+  e2e=0（7 passed）。
+- 新增测试 26 条：SVG 结构断言 12（DOMParser 解析合法、data-gantt-task-id 数量
+  = 任务数、includeTaskNames 分支、无 href/xlink/<image/<style、http 仅 xmlns、
+  关键红/普通蓝/进度/菱形/★、依赖箭头数=依赖数、非工作日阴影、两级表头、
+  今日线范围内外分支、摘要括号、无任务/排期失败抛错、范围前 1 天后 1 天、
+  名称列宽钳制）+ PNG/编排 7（scale 钳制三态、文件名清洗、svg 下载触发、
+  jsdom canvas 不可用降级 CANVAS_UNAVAILABLE、大图降 scale）+ 菜单组件 6
+  （展开、SVG 调用参数、降分辨率 toast、无任务禁用、loading+失败、Esc/外点关闭）
+  + P2 回归 1。
+- 真机抽检（Playwright + vite preview + 20 任务样例）：
+  - 菜单导出 SVG → 官网改版项目_甘特图_20261128.svg（2304x776）；
+  - 菜单导出 PNG → 官网改版项目_甘特图_20261128.png，像素 4608x1552 = SVG ×2
+    （真机 canvas 2x 光栅化生效）；
+  - SVG 渲染目检：标题/日期范围/图例五项/两级表头/周末阴影/左列 WBS+任务名/
+    进度填充/窄条外移标签/摘要括号/红色关键链/★ 手动标记全部正确
+    （首版图例坐标堆叠缺陷已修复重验）。
+- 决策：模块放 web/lib 不放 packages/exporter（PNG 需浏览器 API，exporter 同包
+  供 Node 脚本用；视觉常量与标签语义在 web）；时间轴复用 buildTimeline 纯函数；
+  依赖箭头用简化正交折线（两端均关键才红）；不另设 verify:gantt（SVG 结构断言
+  已入 web 单测，verify 链覆盖）。
