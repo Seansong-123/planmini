@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectRepository } from '../../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
@@ -162,14 +162,18 @@ describe('拖拽排序（M3-3）', () => {
     }
   });
 
-  it('关键路径开关隐藏关键列红点', async () => {
+  it('关键路径开关隐藏关键列红点，「是/否」文本保持调度真实判定', async () => {
     await setupEditor({
       tasks: [{ id: 'a', name: '主链', duration: 5 }],
     });
     expect(screen.getByTestId('wbs-critical-1')).toBeTruthy();
+    expect(within(row('1')).getByTestId('wbs-critical-value-1').textContent).toBe('是');
     fireEvent.click(screen.getByTestId('toolbar-critical'));
     expect(screen.queryByTestId('wbs-critical-1')).toBeNull();
+    // 开关关闭只隐藏红点（视觉强调），文本值仍是调度引擎判定结果
+    expect(within(row('1')).getByTestId('wbs-critical-value-1').textContent).toBe('是');
     fireEvent.click(screen.getByTestId('toolbar-critical'));
     expect(screen.getByTestId('wbs-critical-1')).toBeTruthy();
+    expect(within(row('1')).getByTestId('wbs-critical-value-1').textContent).toBe('是');
   });
 });

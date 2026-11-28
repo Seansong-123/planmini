@@ -5,6 +5,7 @@ import { formatPredecessorText } from '../../lib/predecessorText';
 import type { ScheduledTask } from '@planmini/core';
 import { projectRepository } from '../../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../../store/projectStore';
+import { resetUiStoreForTests, useUiStore } from '../../store/uiStore';
 import { seedAndLoad } from '../../test-helpers/projects';
 import { WbsTable } from './WbsTable';
 
@@ -12,10 +13,12 @@ import { WbsTable } from './WbsTable';
 
 beforeEach(() => {
   resetProjectStoreForTests();
+  resetUiStoreForTests();
 });
 
 afterEach(async () => {
   resetProjectStoreForTests();
+  resetUiStoreForTests();
   await projectRepository.database.projects.clear();
 });
 
@@ -144,6 +147,35 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
     expect(screen.getByTestId('wbs-critical-1')).toBeTruthy();
     expect(screen.getByTestId('wbs-critical-3')).toBeTruthy();
     expect(screen.queryByTestId('wbs-critical-2')).toBeNull();
+  });
+
+  it('关键路径开关关闭时红点隐藏，「是/否」仍为调度真实判定', async () => {
+    await setup({
+      tasks: [
+        { id: 'a', name: '主链', duration: 5 },
+        { id: 'b', name: '并行短任务', duration: 1, order: 1 },
+        { id: 'c', name: '汇合', duration: 1, order: 2 },
+      ],
+      deps: [
+        { predecessorId: 'a', successorId: 'c' },
+        { predecessorId: 'b', successorId: 'c' },
+      ],
+    });
+    act(() => useUiStore.getState().toggleShowCritical());
+    // 开关关闭：红点（视觉强调）隐藏，文本值不变——与 Excel 导出的真实 isCritical 一致
+    expect(screen.queryByTestId('wbs-critical-1')).toBeNull();
+    expect(screen.queryByTestId('wbs-critical-3')).toBeNull();
+    expect(within(row('1')).getByTestId('wbs-critical-value-1').textContent).toBe('是');
+    expect(within(row('2')).getByTestId('wbs-critical-value-2').textContent).toBe('否');
+    expect(within(row('3')).getByTestId('wbs-critical-value-3').textContent).toBe('是');
+    // 格子 title 说明红点与文本语义
+    expect(within(row('1')).getByTestId('wbs-cell-critical-1').getAttribute('title')).toContain(
+      '红点随「关键路径」开关显隐；是/否始终为调度结果',
+    );
+    // 开关恢复开启：红点恢复显示
+    act(() => useUiStore.getState().toggleShowCritical());
+    expect(screen.getByTestId('wbs-critical-1')).toBeTruthy();
+    expect(screen.getByTestId('wbs-critical-3')).toBeTruthy();
   });
 
   it('flagged 任务显示橙色★，未标记显示「否」（需求变更 2 / D-68）', async () => {

@@ -2,7 +2,7 @@
  * WBS 表行组件（主文档 2.3）。
  * 只读渲染 + 行内编辑入口：摘要行加粗浅灰底、行首三角折叠；
  * 叶子行双击进入编辑（名称/类型/工期/负责人/进度/备注/前置任务）；
- * 关键列红点；选中高亮 bg-blue-50。
+ * 关键列「是/否」恒为调度结果、红点随「关键路径」开关显隐；选中高亮 bg-blue-50。
  */
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { Dependency, ScheduledTask } from '@planmini/core';
@@ -200,12 +200,16 @@ export function WbsRow({
     </div>
   );
 
+  // 关键列：「是/否」恒为调度引擎判定结果（task.isCritical，与 Excel 导出一致）；
+  // 红点只是视觉强调，随「关键路径」开关显隐；★ 为手动重点关注，不受开关影响。
   const renderCriticalCell = (width: number): JSX.Element => (
     <div
       data-testid={`wbs-cell-critical-${task.wbs}`}
       className="flex cursor-pointer items-center justify-center gap-0.5"
       style={{ width, flex: '0 0 auto' }}
-      title={task.flagged ? '手动重点关注（单击取消）' : '单击标记重点关注；★ = 手动重点关注'}
+      title={`${
+        task.flagged ? '手动重点关注（单击取消）' : '单击标记重点关注；★ = 手动重点关注'
+      }；红点随「关键路径」开关显隐；是/否始终为调度结果`}
       onClick={() => onToggleFlag(task.id)}
       onDoubleClick={() => onOpenDetail(task.id)}
     >
@@ -221,7 +225,7 @@ export function WbsRow({
         className="text-xs leading-none"
         aria-hidden="true"
       >
-        {criticalVisible && task.isCritical ? '是' : '否'}
+        {task.isCritical ? '是' : '否'}
       </span>
       {task.flagged ? (
         <span
