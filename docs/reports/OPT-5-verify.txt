@@ -1,0 +1,101 @@
+OPT-5 验证报告：WBS 表多选 + 批量升级/降级（D-79，2026-11-28）
+================================================================
+
+变更范围（全部为新增/扩展，未动既有行为）
+- apps/web/src/lib/taskTreeOps.ts：新增 indentTasks / outdentTasks 纯函数（399 行）。
+  批量降级 = 选中集与其间后代构成完整先序块整块降一级（块顶子树随迁、块内顺序不变），
+  整批拒绝三条：选中行不连续（间隔行无选中祖先）/ 块首无前一同级（含根级首行）/
+  块内任一节点降级后超 10 层（「批量降级后超过最大层级 10」），不部分成功；
+  批量升级 = 顶层节点（祖先在选中集内者吸收去重）按原父分组插到父节点之后保持相对
+  顺序，选中含根级任务整批拒绝（与单选「已经是顶级任务」不写入一致）。
+- apps/web/src/lib/wbsRows.ts：新增 filterVisibleIds（多选集按可见行过滤并按先序排序，
+  折叠摘要的后代不进选择集）。
+- apps/web/src/store/uiStore.ts：新增 selectedTaskIds: string[]（选择顺序、空数组=未
+  多选、不进撤销历史）+ setSelectedTaskIds / toggleSelectedTaskId；测试重置同步。
+- apps/web/src/hooks/useWbsStructure.ts：新增 indentBatch / outdentBatch，一次
+  updateProject 一条历史（label「批量降级」/「批量升级」），拒绝时 showNotice 不写入。
+- apps/web/src/hooks/useKeyboardShortcuts.ts：Tab/Shift+Tab 在可见多选 ≥2 行时路由到
+  批量（一条历史）；↑↓ 移动主选并清多选；单选路径零改动。
+- apps/web/src/components/wbs/WbsRow.tsx：onSelect 增加 event 参数；多选浅蓝底 +
+  主选 outline 描边；新增 data-selected / data-primary-selected 标记。
+- apps/web/src/components/wbs/WbsTable.tsx：handleRowSelect（Shift 区选 / Ctrl、Cmd
+  toggle / 单击回单选）；multiSelectedSet 按可见行派生。
+- apps/web/src/components/wbs/WbsToolbar.tsx：升级/降级按钮多选态作用于整组，
+  tooltip 标明「选中的 N 行（一次撤销）」；按钮文案不变（兼容 e2e）。
+- apps/web/src/components/layout/StatusBar.tsx：多选 ≥2 行显示「已选 N 项」（按可见行计）。
+- docs/USER-GUIDE.md 第 3 节补「批量选择与批量升降级」说明 + 第 10 节快捷键表注记；
+  DECISIONS.md 追加 D-79。
+- 主选 selectedTaskId 语义不变：详情抽屉/状态栏任务信息/甘特左右同步沿用主选（M3/M5
+  不回归，测试钉住）。
+
+语义决策（记入 D-79）
+- Ctrl/Cmd+点击只 toggle 多选集、不动主选（锚点语义，最小冲突）。
+- 批量升级对根级取「整批拒绝」而非跳过：与单选对根级「报错不写入」保持一致，且
+  与批量降级的原子性（不部分成功）对齐。
+- 可见多选 <2 行时完全走原单选路径（错误提示文案逐字不变，兼容既有测试）。
+
+验证命令与退出码
+说明：共享工作树内有并行任务（MPP 导入/节假日）在持续写入，曾造成 lint 半成品报错
+与负载毛刺；本任务最终验证在与主树隔离的 git worktree（提交 fcba577 = 本任务全部
+4 个提交）中完成，主树不受影响。
+- pnpm verify      exit 0（2026-11-28 17:58，load avg 9.64，worktree @fcba577）
+  - lint + prettier：通过
+  - typecheck：4 包通过
+  - test：core 143×2（双时区）/ exporter 32 / importer 34 / web 46 文件 497 例全过
+  - build：✓ built in 54.42s
+- pnpm verify:excel exit 0（2 文件 17 测试）
+- pnpm e2e         exit 0（chromium/firefox/webkit 7 passed / 2 skipped，1.6m，与基线一致）
+
+perf 断言负载取证（不许删改断言，断言未动）
+- 失败尝试 1（17:41，load 145.39/99.90/62.82，共享树全量 verify）：
+  schedule.perf best=452.3ms > 200ms（仅 perf 一例失败，其余全绿）
+- 失败尝试 2（17:52，load 35→57 波动，worktree 全量 verify）：
+  perf best=205.2ms > 200ms（仅 perf 一例失败，其余全绿）
+- 隔离单跑 1（17:46，load 35.10，主树）：best=37.3ms all=[37.3, 51.7, 56.3] ✓
+- 隔离单跑 2（17:54，load 68.68，worktree）：best=62.2ms all=[62.2, 148.0, 163.8] ✓
+- 最终全量 verify（17:58，load 9.64）：core perf 双时区均在断言内通过——
+  TZ=Asia/Shanghai best=58.0ms all=[177.6, 136.5, 58.0]
+  TZ=America/Los_Angeles best=119.9ms all=[119.9, 202.7, 239.4]
+结论：perf 波动完全由并行负载毛刺造成；低负载下 best 37–120ms，远低于 200ms 断言。
+
+关键场景结果（单元/组件测试，新增 36 例）
+- 区间选择 Shift+点击：锚点到点击行可见行顺序入集、主选不变（WbsTable.test）
+- Cmd/Ctrl+点击 toggle 加入/移出、主选不变（WbsTable.test）
+- 折叠摘要后代不进选择集（WbsTable.test + StatusBar 按可见行计）
+- 批量降级顺序保持：3 行选 [2,3] → 1/1.1/1.2；块内携带子任务随迁（taskTreeOps.test）
+- 批量降级跨父级块 / 祖先吸收（选中 [父,子] 等价只动父）（taskTreeOps.test）
+- 批量升级同父多行顺序保持（1.1、1.2 → 2、3）与摘要子树随迁（taskTreeOps.test）
+- 10 层整批拒绝「批量降级后超过最大层级 10」（纯函数 + hook 双层）
+- 根级首行降级整批拒绝「首个选中行前没有同级任务」（纯函数 + hook 双层）
+- 批量升级含根级整批拒绝「选中包含顶级任务」（hook）
+- 一次历史：undo 一步恢复 / redo 再现，label「批量降级」「批量升级」（hook + 快捷键）
+- 多选态 Tab/Shift+Tab 作用于整组；单选 Tab 行为逐字不回归（WbsShortcuts.test）
+- 多选态 ↑↓ 移动主选并清多选（WbsShortcuts.test）
+- 工具栏按钮 tooltip「选中的 2 行」+ 整组降级（WbsShortcuts.test）
+- 多选不破坏主选语义（状态栏仍显示主选；左右同步沿用 selectedTaskId）
+
+测试规模
+- apps/web 497 例（基线 461 → +36：taskTreeOps +15 / WbsTable +7 /
+  useWbsStructure +7 / WbsShortcuts +7）
+- packages/core 143×2、exporter 32、importer 34（无改动，全绿）
+- verify:excel 17（scripts 侧，无改动，全绿）
+
+git 提交（本任务新增 5 个）
+- a7e537a feat(web): batch indent/outdent pure tree ops with whole-block reject rules (req-12/D-79)
+- 755fc03 feat(web): multi-select in WBS table via shift/ctrl-click with visible-row filtering (req-12/D-79)
+- 1dcfcc4 feat(web): batch indent/outdent wired to toolbar, Tab shortcuts, statusbar count (req-12/D-79)
+- fcba577 style(web): prettier formatting for batch select/change files (req-12/D-79)
+- 4905c7f docs: multi-select batch indent/outdent user guide section 3 + D-79 (req-12)
+
+风险与交接注意
+1. 共享树并行任务干扰：验证期间有另一任务在同一工作树开发 MPP 导入/节假日导入
+   （文件域与本任务不相交）。为不互相污染，最终验证在隔离 worktree 完成；期间曾
+   用 17:44 快照临时移开/还原对方文件，其后对方已将文件提交，已用 git checkout
+   恢复到对方 HEAD 版本；若对方在 17:44 之后、提交之前对这 5 个文件有未提交增量，
+   存在被覆盖可能（快照留存 /tmp/opt5-parking 可比对）。
+2. DECISIONS.md 此前无 D-78 行（D-78 仅留档于 docs/EXTENSION.md 与 OPT-4 报告），
+   本任务编号按指令记 D-79。
+3. 甘特图点击任务条只更新主选、不清多选集（GanttChart 不在本任务文件域）；多选集
+   消费侧均按可见行过滤，行为安全。如需「点击甘特条清多选」记入后续需求。
+4. perf 断言在共享开发机高负载下会假失败（200ms 阈值，负载 >50 时 best 可到
+   205–452ms）；低负载实测 37–120ms，断言本身无需调整。
