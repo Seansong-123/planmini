@@ -77,6 +77,61 @@ describe('GanttBar 普通任务条', () => {
   });
 });
 
+describe('GanttBar flagged 星标（需求变更 2 / D-68）', () => {
+  it('flagged 任务条叠加橙色★，未标记不渲染', () => {
+    const { rerender } = render(
+      <GanttBar
+        task={makeScheduled({ flagged: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    const star = screen.getByTestId('gantt-flag-t1');
+    expect(star.textContent).toBe('★');
+    // 条色语义不变：flagged 非关键仍是普通蓝
+    expect(screen.getByTestId('gantt-bar-t1').style.backgroundColor).toBe(RGB_NORMAL);
+    rerender(
+      <GanttBar task={makeScheduled()} timeline={timeline} selected={false} criticalVisible={false} />,
+    );
+    expect(screen.queryByTestId('gantt-flag-t1')).toBeNull();
+  });
+
+  it('flagged 关键任务条仍为红色，星标叠加', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ id: 'c1', isCritical: true, flagged: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible
+      />,
+    );
+    expect(screen.getByTestId('gantt-bar-c1').style.backgroundColor).toBe(RGB_CRITICAL);
+    expect(screen.getByTestId('gantt-flag-c1')).toBeTruthy();
+  });
+
+  it('flagged 里程碑叠加★；摘要括号条不渲染星标', () => {
+    const { rerender } = render(
+      <GanttBar
+        task={makeScheduled({ id: 'm1', type: 'milestone', duration: 0, flagged: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    expect(screen.getByTestId('gantt-flag-m1')).toBeTruthy();
+    rerender(
+      <GanttBar
+        task={makeScheduled({ id: 's1', isSummary: true, flagged: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    expect(screen.queryByTestId('gantt-flag-s1')).toBeNull();
+  });
+});
+
 describe('GanttBar 摘要括号条', () => {
   it('黑色括号形：高 8px、含顶线与两端向下三角', () => {
     const summary = makeScheduled({

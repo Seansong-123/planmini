@@ -146,6 +146,64 @@ describe('WbsTable 列与只读渲染（M3-1）', () => {
     expect(screen.queryByTestId('wbs-critical-2')).toBeNull();
   });
 
+  it('flagged 任务显示橙色★，未标记显示「否」（需求变更 2 / D-68）', async () => {
+    await setup({
+      tasks: [
+        { id: 'a', name: '主链', duration: 5, flagged: true },
+        { id: 'b', name: '并行短任务', duration: 1, order: 1, flagged: true },
+        { id: 'c', name: '汇合', duration: 1, order: 2 },
+      ],
+      deps: [
+        { predecessorId: 'a', successorId: 'c' },
+        { predecessorId: 'b', successorId: 'c' },
+      ],
+    });
+    // 主链（关键）+★；并行短任务（非关键，有浮时）+★；汇合未标记
+    expect(within(row('1')).getByTestId('wbs-critical-value-1').textContent).toBe('是');
+    expect(within(row('2')).getByTestId('wbs-critical-value-2').textContent).toBe('否');
+    expect(within(row('1')).getByTestId('wbs-flag-1').textContent).toBe('★');
+    expect(within(row('2')).getByTestId('wbs-flag-2').textContent).toBe('★');
+    expect(within(row('3')).queryByTestId('wbs-flag-3')).toBeNull();
+  });
+
+  it('计算关键 + flagged 同时显示「是 + ★」', async () => {
+    await setup({
+      tasks: [
+        { id: 'a', name: '主链', duration: 5, flagged: true },
+        { id: 'b', name: '并行短任务', duration: 1, order: 1 },
+      ],
+      deps: [{ predecessorId: 'a', successorId: 'b' }],
+    });
+    expect(screen.getByTestId('wbs-critical-1')).toBeTruthy();
+    expect(within(row('1')).getByTestId('wbs-critical-value-1').textContent).toBe('是');
+    expect(within(row('1')).getByTestId('wbs-flag-1')).toBeTruthy();
+  });
+
+  it('单击关键列格子切换 flagged（否格子点开、★点掉），可撤销', async () => {
+    await setup({
+      tasks: [{ id: 'a', name: '任务', duration: 1 }],
+    });
+    // 单击处理挂在整个格子（★ 为装饰层 pointer-events-none），点星标 = 点格子
+    const cell = within(row('1')).getByTestId('wbs-cell-critical-1');
+    fireEvent.click(cell);
+    expect(useProjectStore.getState().project?.tasks[0]?.flagged).toBe(true);
+    // 可撤销：撤销本次标记（同标签 300ms 合并窗口内连续两次点击合并为一步）
+    act(() => useProjectStore.getState().undo());
+    expect(useProjectStore.getState().project?.tasks[0]?.flagged).toBeUndefined();
+    act(() => useProjectStore.getState().redo());
+    expect(useProjectStore.getState().project?.tasks[0]?.flagged).toBe(true);
+    // 点★（冒泡到格子）切换为关闭
+    fireEvent.click(within(row('1')).getByTestId('wbs-flag-1'));
+    expect(useProjectStore.getState().project?.tasks[0]?.flagged).toBe(false);
+  });
+
+  it('关键列表头说明「★ = 手动重点关注」', async () => {
+    await setup({ tasks: [{ id: 'a', name: '任务', duration: 1 }] });
+    const headers = screen.getAllByTestId('wbs-header-cell');
+    const criticalHeader = headers[headers.length - 2]; // 备注前一位 = 关键列
+    expect(criticalHeader.getAttribute('title')).toBe('★ = 手动重点关注');
+  });
+
   it('负责人/进度/备注列渲染持久化字段', async () => {
     await setup({
       tasks: [

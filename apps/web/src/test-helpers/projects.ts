@@ -18,6 +18,7 @@ export interface SeedTaskSpec {
   notes?: string;
   constraint?: TaskConstraint;
   collapsed?: boolean;
+  flagged?: boolean;
 }
 
 export interface SeedDepSpec {
@@ -47,6 +48,7 @@ function buildTask(spec: SeedTaskSpec, index: number): Task {
     owner: spec.owner ?? '',
     notes: spec.notes ?? '',
     ...(spec.collapsed !== undefined ? { collapsed: spec.collapsed } : {}),
+    ...(spec.flagged !== undefined ? { flagged: spec.flagged } : {}),
   };
 }
 

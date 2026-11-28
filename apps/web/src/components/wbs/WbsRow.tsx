@@ -13,6 +13,8 @@ import { WbsCellEditor } from './WbsCellEditor';
 import { WBS_COLUMNS, WBS_ROW_HEIGHT, type WbsColumnField } from './wbsColumns';
 
 const TYPE_LABEL = { task: '任务', milestone: '里程碑' } as const;
+/** 手动重点关注星标颜色（需求变更 2 / D-68：橙色，可点击整格切换） */
+const FLAG_STAR_COLOR = '#F59E0B';
 
 const LEAF_EDITABLE: EditableField[] = [
   'name',
@@ -44,6 +46,8 @@ interface WbsRowProps {
   style?: CSSProperties;
   onSelect(taskId: string): void;
   onToggleCollapse(taskId: string): void;
+  /** 切换手动标记重点关注（flagged，单击关键列格子；D-68） */
+  onToggleFlag(taskId: string): void;
   /** 打开任务详情抽屉（双击只读单元格；M5-1） */
   onOpenDetail(taskId: string): void;
   onBeginEdit(cell: EditingCell): void;
@@ -122,6 +126,7 @@ export function WbsRow({
   style,
   onSelect,
   onToggleCollapse,
+  onToggleFlag,
   onOpenDetail,
   onBeginEdit,
   onCommitEdit,
@@ -188,8 +193,10 @@ export function WbsRow({
   const renderCriticalCell = (width: number): JSX.Element => (
     <div
       data-testid={`wbs-cell-critical-${task.wbs}`}
-      className="flex items-center justify-center"
+      className="flex cursor-pointer items-center justify-center gap-0.5"
       style={{ width, flex: '0 0 auto' }}
+      title={task.flagged ? '手动重点关注（单击取消）' : '单击标记重点关注；★ = 手动重点关注'}
+      onClick={() => onToggleFlag(task.id)}
       onDoubleClick={() => onOpenDetail(task.id)}
     >
       {criticalVisible && task.isCritical ? (
@@ -198,6 +205,23 @@ export function WbsRow({
           className="h-2 w-2 rounded-full bg-red-500"
           title="关键任务"
         />
+      ) : null}
+      <span
+        data-testid={`wbs-critical-value-${task.wbs}`}
+        className="text-xs leading-none"
+        aria-hidden="true"
+      >
+        {criticalVisible && task.isCritical ? '是' : '否'}
+      </span>
+      {task.flagged ? (
+        <span
+          data-testid={`wbs-flag-${task.wbs}`}
+          className="text-xs leading-none"
+          style={{ color: FLAG_STAR_COLOR }}
+          aria-label="手动重点关注"
+        >
+          ★
+        </span>
       ) : null}
     </div>
   );

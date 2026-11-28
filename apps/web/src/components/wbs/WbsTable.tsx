@@ -150,6 +150,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                 data-testid="wbs-header-cell"
                 className="overflow-hidden px-2"
                 style={{ width: col.width, flex: '0 0 auto' }}
+                title={col.hint}
               >
                 <span className="block truncate">{col.label}</span>
               </div>
@@ -182,6 +183,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                   }}
                   onSelect={selectTask}
                   onToggleCollapse={toggleCollapse}
+                  onToggleFlag={structure.toggleFlagged}
                   onOpenDetail={openTaskDetail}
                   onBeginEdit={beginEdit}
                   onCommitEdit={commit}

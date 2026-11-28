@@ -37,6 +37,8 @@ export interface WbsStructureApi {
   moveByDrag(sourceId: string, targetId: string, position: DropPosition): boolean;
   copyTask(taskId: string): boolean;
   pasteTask(afterId: string | null): boolean;
+  /** 切换手动标记重点关注（flagged，需求变更 2 / D-68；可撤销） */
+  toggleFlagged(taskId: string): void;
 }
 
 /** 删除后选中相邻任务：先取被删节点后第一个保留的行，否则向前找 */
@@ -242,6 +244,17 @@ export function useWbsStructure(): WbsStructureApi {
     [showNotice],
   );
 
+  const toggleFlagged = useCallback((taskId: string): void => {
+    const state = useProjectStore.getState();
+    const project = state.project;
+    if (!project) return;
+    if (!project.tasks.some((task) => task.id === taskId)) return;
+    state.updateProject((draft) => {
+      const task = draft.tasks.find((t) => t.id === taskId);
+      if (task) task.flagged = !task.flagged;
+    }, '切换重点关注标记');
+  }, []);
+
   return {
     addTaskAfter,
     addChild,
@@ -251,5 +264,6 @@ export function useWbsStructure(): WbsStructureApi {
     moveByDrag,
     copyTask,
     pasteTask,
+    toggleFlagged,
   };
 }

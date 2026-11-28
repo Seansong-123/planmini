@@ -21,6 +21,7 @@ export interface ScheduledOverrides {
   isCritical?: boolean;
   totalFloat?: number;
   collapsed?: boolean;
+  flagged?: boolean;
 }
 
 export function makeScheduled(o: ScheduledOverrides = {}): ScheduledTask {
@@ -37,6 +38,7 @@ export function makeScheduled(o: ScheduledOverrides = {}): ScheduledTask {
     progress: o.progress ?? 0,
     owner: '',
     notes: '',
+    ...(o.flagged !== undefined ? { flagged: o.flagged } : {}),
     wbs: o.wbs ?? '1',
     level: o.level ?? 0,
     isSummary: o.isSummary ?? false,

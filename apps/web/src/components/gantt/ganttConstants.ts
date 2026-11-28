@@ -34,6 +34,8 @@ export const COLOR_PROGRESS_OVERLAY = 'rgba(0, 0, 0, 0.3)';
 export const COLOR_SUMMARY = '#111827';
 /** 普通里程碑（深灰） */
 export const COLOR_MILESTONE_NORMAL = '#374151';
+/** 手动重点关注星标（橙，D-68） */
+export const COLOR_FLAG_STAR = '#F59E0B';
 
 /** 非工作日竖条 */
 export const COLOR_NON_WORKING = '#F5F5F5';

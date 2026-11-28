@@ -24,6 +24,8 @@ export interface WbsColumnMeta {
   editableOnSummary: boolean;
   /** 叶子行是否允许编辑 */
   editableOnLeaf: boolean;
+  /** 列头 tooltip 说明（可选） */
+  hint?: string;
 }
 
 export const WBS_COLUMNS: WbsColumnMeta[] = [
@@ -48,7 +50,14 @@ export const WBS_COLUMNS: WbsColumnMeta[] = [
   },
   { field: 'owner', label: '负责人', width: 96, editableOnSummary: false, editableOnLeaf: true },
   { field: 'progress', label: '进度', width: 72, editableOnSummary: false, editableOnLeaf: true },
-  { field: 'critical', label: '关键', width: 56, editableOnSummary: false, editableOnLeaf: false },
+  {
+    field: 'critical',
+    label: '关键',
+    width: 56,
+    editableOnSummary: false,
+    editableOnLeaf: false,
+    hint: '★ = 手动重点关注',
+  },
   { field: 'notes', label: '备注', width: 160, editableOnSummary: false, editableOnLeaf: true },
 ];
 

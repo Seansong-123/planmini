@@ -11,6 +11,7 @@ import {
   COLOR_BAR_CRITICAL,
   COLOR_BAR_NORMAL,
   COLOR_BAR_SELECTED,
+  COLOR_FLAG_STAR,
   COLOR_MILESTONE_NORMAL,
   COLOR_PROGRESS_OVERLAY,
   COLOR_SUMMARY,
@@ -53,6 +54,21 @@ interface GanttBarProps {
 }
 
 type BarPointerHandler = NonNullable<GanttBarProps['onBarPointerDown']>;
+
+/** flagged 手动重点关注星标（D-68）：叠加在条/菱形上，装饰层不截获指针 */
+function FlagStar({ taskId, left, top }: { taskId: string; left: number; top: number }): JSX.Element {
+  return (
+    <span
+      data-testid={`gantt-flag-${taskId}`}
+      className="pointer-events-none absolute z-10 text-[10px] leading-none"
+      style={{ color: COLOR_FLAG_STAR, left, top }}
+      title="手动重点关注"
+      aria-label="手动重点关注"
+    >
+      ★
+    </span>
+  );
+}
 
 /** 预览位移：move → translateX；resize → 宽度增量（px） */
 function previewOffsets(
@@ -164,29 +180,34 @@ function Milestone({
   const center = milestoneCenterX(timeline, task.start);
   const criticalShown = criticalVisible && task.isCritical;
   const { moveOffset } = previewOffsets(task, timeline, dragPreview);
+  // 星标叠加在菱形中心（菱形旋转 45° 后四角视觉留白，居中最不遮挡）
+  const starLeft = center - 5 + (moveOffset || 0);
   return (
-    <div
-      data-testid={`gantt-milestone-${task.id}`}
-      data-task-id={task.id}
-      title={task.name}
-      className="absolute"
-      style={{
-        left: center - GANTT_MILESTONE_SIZE / 2,
-        top: BAR_TOP,
-        width: GANTT_MILESTONE_SIZE,
-        height: GANTT_MILESTONE_SIZE,
-        // 平移在前、旋转在后：保证预览位移是屏幕水平方向
-        transform: moveOffset ? `translateX(${moveOffset}px) rotate(45deg)` : 'rotate(45deg)',
-        backgroundColor: criticalShown ? COLOR_BAR_CRITICAL : COLOR_MILESTONE_NORMAL,
-        boxSizing: 'border-box',
-        cursor: onBarPointerDown ? 'grab' : undefined,
-        touchAction: 'none',
-        ...(selected ? { border: `2px solid ${COLOR_BAR_SELECTED}` } : {}),
-      }}
-      onPointerDown={
-        onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
-      }
-    />
+    <>
+      <div
+        data-testid={`gantt-milestone-${task.id}`}
+        data-task-id={task.id}
+        title={task.name}
+        className="absolute"
+        style={{
+          left: center - GANTT_MILESTONE_SIZE / 2,
+          top: BAR_TOP,
+          width: GANTT_MILESTONE_SIZE,
+          height: GANTT_MILESTONE_SIZE,
+          // 平移在前、旋转在后：保证预览位移是屏幕水平方向
+          transform: moveOffset ? `translateX(${moveOffset}px) rotate(45deg)` : 'rotate(45deg)',
+          backgroundColor: criticalShown ? COLOR_BAR_CRITICAL : COLOR_MILESTONE_NORMAL,
+          boxSizing: 'border-box',
+          cursor: onBarPointerDown ? 'grab' : undefined,
+          touchAction: 'none',
+          ...(selected ? { border: `2px solid ${COLOR_BAR_SELECTED}` } : {}),
+        }}
+        onPointerDown={
+          onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
+        }
+      />
+      {task.flagged ? <FlagStar taskId={task.id} left={starLeft} top={BAR_TOP + 4} /> : null}
+    </>
   );
 }
 
@@ -225,6 +246,7 @@ function TaskBar({
         onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
       }
     >
+      {task.flagged ? <FlagStar taskId={task.id} left={1} top={4} /> : null}
       {task.progress > 0 ? (
         <div
           data-testid={`gantt-progress-${task.id}`}
