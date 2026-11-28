@@ -132,6 +132,36 @@ describe('M6-1 工作表结构与数据（标准算例 fixture）', () => {
     expect(ws.getRow(3).getCell(11).value).toBe('否');
   });
 
+  it('关键路径列 flagged 规则（需求变更 2 / D-68）：计算关键=是、flagged=是(手动)、双有=是(手动)、双无=否', async () => {
+    const project = makeProject(
+      [
+        // 关键长任务且 flagged → 是(手动)（手动优先展示来源）
+        makeTask({ id: 'a', order: 0, duration: 5, flagged: true }),
+        // 关键短任务（a 的后继，必在关键路径）→ 是
+        makeTask({ id: 'b', order: 1, duration: 1 }),
+        // 非关键且 flagged → 是(手动)
+        makeTask({ id: 'c', order: 2, duration: 1, flagged: true }),
+        // 非关键未标记 → 否
+        makeTask({ id: 'd', order: 3, duration: 1 }),
+      ],
+      [makeDep({ predecessorId: 'a', successorId: 'b' })],
+    );
+    const wb = await exportAndRead(project);
+    const ws = wb.getWorksheet(SHEET_TASKS)!;
+    expect(ws.getRow(2).getCell(11).value).toBe('是(手动)');
+    expect(ws.getRow(3).getCell(11).value).toBe('是');
+    expect(ws.getRow(4).getCell(11).value).toBe('是(手动)');
+    expect(ws.getRow(5).getCell(11).value).toBe('否');
+  });
+
+  it('旧数据无 flagged 字段：关键路径列输出不受影响', async () => {
+    const wb = await readStandardExample();
+    const ws = wb.getWorksheet(SHEET_TASKS)!;
+    // 标准算例：t1..t4 + 里程碑为关键，t6（培训材料）非关键
+    expect(ws.getRow(2).getCell(11).value).toBe('是');
+    expect(ws.getRow(7).getCell(11).value).toBe('否');
+  });
+
   it('负滞后前置任务文本输出 `WBS类型-滞后`（1SS-1）', async () => {
     const project = makeProject(
       [makeTask({ id: 'a', order: 0, duration: 2 }), makeTask({ id: 'b', order: 1, duration: 2 })],

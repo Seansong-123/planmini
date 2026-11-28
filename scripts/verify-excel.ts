@@ -251,6 +251,37 @@ function readFixture(): Project {
   return raw as Project;
 }
 
+/** flagged 场景（需求变更 2 / D-68）：脚本内构造带 flagged 的变体（参考 D-54 摘要变体做法） */
+function buildFlaggedVariant(base: Project): Project {
+  const tasks: Task[] = base.tasks.map((task) =>
+    task.id === 't1'
+      ? { ...task, flagged: true } // 计算关键 + flagged → 是(手动)
+      : task.id === 't6'
+        ? { ...task, flagged: true } // 非关键 + flagged → 是(手动)
+        : { ...task },
+  );
+  return { ...base, tasks };
+}
+
+async function expectFlaggedColumn(): Promise<void> {
+  const variant = buildFlaggedVariant(readFixture());
+  const wb = await loadWorkbook(await exportProject(variant));
+  const ws = wb.worksheets[0]!;
+  const expected: { row: number; wbs: string; value: string }[] = [
+    { row: 2, wbs: '1', value: '是(手动)' },
+    { row: 3, wbs: '2', value: '是' },
+    { row: 7, wbs: '6', value: '是(手动)' },
+  ];
+  for (const { row, wbs, value } of expected) {
+    const cell = ws.getRow(row).getCell(11);
+    record(
+      `flagged 变体 r${row}(WBS ${wbs}) 关键路径列 = ${value}`,
+      cell.value === value,
+      `实际 ${String(cell.value)}`,
+    );
+  }
+}
+
 async function runStandardMode(): Promise<void> {
   const project = readFixture();
   const wb = await loadWorkbook(await exportProject(project));
@@ -287,16 +318,17 @@ async function runDateAsTextMode(): Promise<void> {
   expectFeishuRedLines(wb);
 }
 
-/** 主流程：标准模式 + 摘要样式变体 + dateAsText 模式；返回 JSON 报告 */
+/** 主流程：标准模式 + 摘要样式变体 + flagged 变体 + dateAsText 模式；返回 JSON 报告 */
 export async function runVerifyExcel(): Promise<VerifyExcelReport> {
   checks.length = 0;
   await runStandardMode();
   await expectSummaryStyle();
+  await expectFlaggedColumn();
   await runDateAsTextMode();
   const failed = checks.filter((check) => !check.ok);
   return {
     ok: failed.length === 0,
     checks: [...checks],
-    modes: ['standard', 'summary-variant', 'dateAsText'],
+    modes: ['standard', 'summary-variant', 'flagged-variant', 'dateAsText'],
   };
 }

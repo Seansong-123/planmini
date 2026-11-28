@@ -127,6 +127,16 @@ function dateCellValue(isoDate: string, dateAsText: boolean): string | Date {
   return dateAsText ? isoDate : parseDateOnly(isoDate);
 }
 
+/**
+ * 关键路径列输出（需求变更 2 / D-68）：
+ * 计算关键 →「是」；flagged（手动重点关注）→「是(手动)」；两者都无 →「否」。
+ * flagged 且计算关键 →「是(手动)」：手动优先展示来源。
+ */
+export function criticalColumnValue(task: ScheduledTask): string {
+  if (task.flagged) return '是(手动)';
+  return task.isCritical ? '是' : '否';
+}
+
 function taskRow(
   task: ScheduledTask,
   predecessorTexts: Map<string, string>,
@@ -143,7 +153,7 @@ function taskRow(
     predecessorTexts.get(task.id) ?? '',
     task.owner,
     task.progress,
-    task.isCritical ? '是' : '否',
+    criticalColumnValue(task),
     task.notes,
   ];
 }
