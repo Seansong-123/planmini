@@ -12,6 +12,7 @@ import { downloadJson, sanitizeFileName } from '../../lib/download';
 import { readFileText } from '../../lib/fileReader';
 import { buildProjectFile, parseProjectFile, ProjectFileError } from '../../lib/projectFile';
 import { ExportMenu } from './ExportMenu';
+import { ExportImageMenu } from './ExportImageMenu';
 
 const SAVE_STATUS_LABEL: Record<SaveStatus, string> = {
   saved: '已保存',
@@ -119,6 +120,7 @@ export function TopBar({ onOpenSettings, onOpenImport }: TopBarProps) {
           导出 JSON
         </button>
         <ExportMenu />
+        <ExportImageMenu />
         {onOpenImport ? (
           <button
             type="button"
