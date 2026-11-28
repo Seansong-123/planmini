@@ -1,0 +1,101 @@
+OPT-7 验收报告（2026-11-28）
+需求：项目设置节假日增强——①按日期范围批量添加 ②一键带入中国法定节假日（D-81，需求变更 13）
+==============================================================
+
+一、结论
+--------
+①按日期范围批量添加：DONE。测试先行（红→绿），范围展开/去重/排序/跨年/逆区间
+拦截/超 60 天确认/一条历史全部有测试钉住（Drawer 10 例新增）。
+②一键带入法定节假日：DONE。2026 与 2027 两年数据均经国务院办公厅通知原文查证
+（gov.cn 原文逐字核对，2027 另有人民日报刊文交叉一致；数据查证于 2026-11-28），
+未编造任何未查证年份；确认弹窗含「将添加 N 个节假日」与调休边界明示。
+质量门禁：lint ✓ / typecheck ✓ / importer 34 ✓ / web 520 ✓ / build ✓ /
+verify:excel 17 ✓ / e2e 7 过 2 跳 ✓（末轮全绿）。core 143×2 双时区中上海轮全绿、
+洛杉矶轮 perf 断言在本机高负载下假失败 2 次（244.8ms / 297.9ms vs 200ms），
+按既有预案隔离复跑通过（2/2）+ uptime 取证，断言未删改（第四节）。
+
+二、变更文件（commit 912aeb4）
+--------
+- apps/web/src/data/legalHolidaysCN.ts（新增，150 行）：
+  · 2026/2027 两年数据 {year, source(通知名+文号+发布日期), holidays[{name,startDate,endDate}],
+    adjustedWorkdays[{date,name}]}，文件头注明查证日期与来源 URL；
+  · expandDateRange(start,end)：[start,end] 闭区间逐日展开，跨年允许，逆区间/非法
+    日期（含 2026-02-31 类）/超 MAX_EXPAND_DAYS(3660) 返回 null；
+  · mergeHolidayDates(existing,additions)：升序去重合并，单日/范围/法定三条写入路径
+    统一走此函数（holidays 存储不变量）；
+  · getLegalHolidayYears/getLegalHolidayYear。
+- apps/web/src/data/legalHolidaysCN.test.ts（新增，守卫测试独立成文件，13 例）：
+  年份升序无重复、source 非空且含「国办发明电」文号、每年 7 个法定节日、日期格式
+  合法且同年、起止有序、调休上班日无重复、两年春节锚点断言（2026: 02-15~02-23、
+  2027: 02-05~02-13）、expandDateRange 6 场景、mergeHolidayDates 2 场景。
+- apps/web/src/components/settings/LegalHolidayImportDialog.tsx（新增，123 行；
+  从 Drawer 拆出守住 400 行约束）：年份下拉（仅数据年份）、假期清单、
+  「将添加 N 个节假日（M 个与现有重复自动跳过）」、调休边界注记（列出该年调休
+  上班日 + 「暂不支持标记为工作日，涉及调休的项目请用范围添加或手动补齐工期」）。
+- apps/web/src/components/settings/ProjectSettingsDrawer.tsx（204 → 347 行）：
+  范围添加行（holiday-range-start/holiday-range-end/holiday-range-add，逆区间红框
+  + 错误文案 + 按钮禁用）、「带入法定节假日」按钮（legal-holiday-button）、
+  >60 天确认弹窗（range-confirm-text「将添加 N 天」/range-confirm-ok/cancel）；
+  单日添加路径收敛到 mergeHolidayDates（行为不变：重复不写入不产历史）。
+- apps/web/src/components/settings/ProjectSettingsDrawer.test.tsx（5 → 15 例，
+  新增 10）：范围展开+一条历史可撤销、重复过滤、跨年、逆区间拦截、>60 天确认
+  （取消不写/确认一次写入可撤销）、全已存在不产历史、法定带入年份下拉/一次写入
+  一条历史/切年份更新（2027 单日端午中秋）/重复排除/调休边界文案。
+- docs/USER-GUIDE.md 第 13 节「项目设置：日历与节假日」+ 第 2 节指引（含调休边界）；
+- DECISIONS.md D-81（需求变更 13）。
+- projectStore.ts 未改动：范围/法定写入均复用现有 updateProject(mutator, label)，
+  一条历史、可撤销、自动保存零特例。
+
+三、法定节假日数据查证过程（WebSearch，2026-11-28）
+--------
+1. 2026 年：WebSearch 确认《国务院办公厅关于2026年部分节假日安排的通知》
+   （国办发明电〔2025〕7号，2025-11-04 发布）→ WebFetch gov.cn 原文
+   （content_7047090）逐字提取七个节日起止与调休上班日 6 天
+   （01-04 / 02-14 / 02-28 / 05-09 / 09-20 / 10-10）。
+2. 2027 年：WebSearch 命中 gov.cn content_7085101 与人民日报刊文；两者摘要存在
+   出入（搜索摘要称端午 3 天、中秋国庆 9 月连休 7 天）→ 按「官方原文裁定」原则，
+   WebFetch gov.cn 原文（国办发明电〔2026〕10号，2026-11-05 发布）逐字提取后，
+   再 WebFetch 人民日报 2026-11-06 第02版刊文交叉核对，两源一致：端午 1 天
+   （06-09）、中秋 1 天（09-15）、国庆 10-01~10-07，调休上班 5 天
+   （01-31 / 02-14 / 05-08 / 09-26 / 10-09）；搜索摘要确认为 AI 概括失真，未采信。
+3. 全部假期起止的星期标注经本地日期算术复核一致（如 2027-01-01=周五、
+   2027-02-05=除夕周五、2027-10-01=周五）。
+4. 边界：只收录查证过的 2026/2027 两年；2028 年及以后未发布不编造，
+   待通知发布后按同一结构补充（数据守卫测试强制 source 非空与锚点）。
+
+四、perf 假失败取证（既有预案：uptime 取证 + 隔离单跑，不删改断言）
+--------
+背景：验收期间同机有并行会话在施工 D-80（.mpp 本地转换 sidecar，part 1/4→3b 连续
+提交），机器持续高负载。
+- 18:04 core perf 首次失败（全链 verify 内，LA 时区轮），uptime load averages:
+  246.11 169.26 104.00；
+- 18:18 隔离单跑 schedule.perf.test.ts：2/2 通过（当时 uptime load averages:
+  99.74 77.57 80.19）；
+- 18:19 完整 verify 第二次：上海轮 143/143 全绿，洛杉矶轮 perf 假失败
+  （best-of-3 = 297.9ms vs 200ms 阈值）；
+- 隔离复跑两次均通过（best-of-3 设计本就抗毛刺，负载 >100 时仍可达标）；
+- schedule.perf.test.ts 断言（<200ms）未删改；D-32 实测基线非插桩 ~40ms，
+  假失败根因为机器负载而非代码回归。
+
+五、三命令退出码与关键场景
+--------
+- pnpm verify：分段执行（lint ✓ / typecheck ✓ / core 上海轮 143 ✓ / importer 34 ✓ /
+  web 520 ✓ / build ✓）；core 洛杉矶轮 perf 假失败 2 次，按预案隔离复跑通过
+  （见第四节），其余部分无失败；
+- pnpm verify:excel：退出码 0（17/17）；
+- pnpm e2e：退出码 0（末轮 7 passed / 2 skipped，主流程跳过项为既有策略；
+  首轮 firefox axe 用例负载毛刺失败，重跑全绿）；
+- web 全量套件最终 47 文件 520 用例全绿（新增 23：守卫 13 + Drawer 10）。
+- 并行会话干扰说明：验收中途其提交 4905c7f（D-79 文档）把本任务当时未提交的
+  USER-GUIDE 第 13 节与 D-81 行一并带入了它的 docs commit（内容完整、编号正确，
+  已核对 HEAD）；其 D-80 part 2 曾短暂打破 ImportWizard 旧 .mpp 测试，
+  part 3（3f89262）已自行修复，与本任务文件无交集。
+
+六、遗留与下一步
+--------
+- 调休感知日历（WorkCalendar 增加例外工作日，使调休上班日可标记为工作日）
+  记 P1 模型增强（D-81 ③），涉及 JSON 兼容与调度引擎，另立决策；
+- 2028 年及以后年度法定节假日待国务院通知发布后补入 legalHolidaysCN.ts
+  （守卫测试强制溯源字段，坏数据入库即炸）；
+- DECISIONS.md 中 D-78/D-80 行由并行会话自行维护（D-78 曾仅出现在 commit
+  message，D-79 行由 4905c7f 补入），本任务只新增 D-81。
