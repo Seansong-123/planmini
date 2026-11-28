@@ -177,6 +177,41 @@ function SummaryBracket({ task, timeline }: Pick<GanttBarProps, 'task' | 'timeli
   );
 }
 
+/** 条内可容纳文本的最小宽度（约 3 个 11px 字符，需求变更 3 / D-69） */
+const BAR_LABEL_INLINE_MIN_WIDTH = 36;
+
+/**
+ * 任务名称标签（需求变更 3 / D-69）。
+ * inline=true：条内白字（左右留 6px，truncate 截断）；false：条外右侧深灰小字。
+ * 装饰层 pointer-events-none，不截获拖拽热区；行高与条一致做垂直居中。
+ */
+function BarLabel({
+  taskId,
+  name,
+  left,
+  inline,
+}: {
+  taskId: string;
+  name: string;
+  left: number;
+  inline: boolean;
+}) {
+  return (
+    <span
+      data-testid={`gantt-bar-label-${taskId}`}
+      className={`pointer-events-none absolute text-[11px] leading-[18px] ${
+        inline
+          ? 'inset-y-0 left-1.5 right-1.5 truncate text-white'
+          : 'whitespace-nowrap text-slate-500'
+      }`}
+      style={inline ? undefined : { left, top: BAR_TOP }}
+      aria-hidden="true"
+    >
+      {name}
+    </span>
+  );
+}
+
 function Milestone({
   task,
   timeline,
@@ -215,6 +250,12 @@ function Milestone({
         }
       />
       {task.flagged ? <FlagStar taskId={task.id} left={starLeft} top={BAR_TOP + 4} /> : null}
+      <BarLabel
+        taskId={task.id}
+        name={task.name}
+        inline={false}
+        left={center + GANTT_MILESTONE_SIZE / 2 + 4 + (moveOffset || 0)}
+      />
     </>
   );
 }
@@ -231,50 +272,63 @@ function TaskBar({
   const rect = barRect(timeline, task.start, task.finish);
   const criticalShown = criticalVisible && task.isCritical;
   const { moveOffset, widthDelta } = previewOffsets(task, timeline, dragPreview);
+  const barWidth = Math.max(rect.width + widthDelta, 2);
+  const labelInline = barWidth >= BAR_LABEL_INLINE_MIN_WIDTH;
   return (
-    <div
-      data-testid={`gantt-bar-${task.id}`}
-      data-task-id={task.id}
-      title={task.name}
-      className="absolute"
-      style={{
-        left: rect.x,
-        width: Math.max(rect.width + widthDelta, 2),
-        top: BAR_TOP,
-        height: GANTT_BAR_HEIGHT,
-        borderRadius: GANTT_BAR_RADIUS,
-        backgroundColor: criticalShown ? COLOR_BAR_CRITICAL : COLOR_BAR_NORMAL,
-        boxSizing: 'border-box',
-        cursor: onBarPointerDown ? 'grab' : undefined,
-        touchAction: 'none',
-        transform: moveOffset ? `translateX(${moveOffset}px)` : undefined,
-        ...(selected ? { border: `2px solid ${COLOR_BAR_SELECTED}` } : {}),
-      }}
-      onPointerDown={
-        onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
-      }
-    >
-      {task.flagged ? <FlagStar taskId={task.id} left={1} top={4} /> : null}
-      {task.progress > 0 ? (
-        <div
-          data-testid={`gantt-progress-${task.id}`}
-          className="absolute left-0 top-0 h-full"
-          style={{
-            width: `${task.progress}%`,
-            backgroundColor: COLOR_PROGRESS_OVERLAY,
-            borderRadius: `${GANTT_BAR_RADIUS}px 0 0 ${GANTT_BAR_RADIUS}px`,
-          }}
+    <>
+      <div
+        data-testid={`gantt-bar-${task.id}`}
+        data-task-id={task.id}
+        title={task.name}
+        className="absolute"
+        style={{
+          left: rect.x,
+          width: barWidth,
+          top: BAR_TOP,
+          height: GANTT_BAR_HEIGHT,
+          borderRadius: GANTT_BAR_RADIUS,
+          backgroundColor: criticalShown ? COLOR_BAR_CRITICAL : COLOR_BAR_NORMAL,
+          boxSizing: 'border-box',
+          cursor: onBarPointerDown ? 'grab' : undefined,
+          touchAction: 'none',
+          transform: moveOffset ? `translateX(${moveOffset}px)` : undefined,
+          ...(selected ? { border: `2px solid ${COLOR_BAR_SELECTED}` } : {}),
+        }}
+        onPointerDown={
+          onBarPointerDown ? (event) => onBarPointerDown(task, 'body', event) : undefined
+        }
+      >
+        {task.flagged ? <FlagStar taskId={task.id} left={1} top={4} /> : null}
+        {labelInline ? <BarLabel taskId={task.id} name={task.name} inline left={0} /> : null}
+        {task.progress > 0 ? (
+          <div
+            data-testid={`gantt-progress-${task.id}`}
+            className="absolute left-0 top-0 h-full"
+            style={{
+              width: `${task.progress}%`,
+              backgroundColor: COLOR_PROGRESS_OVERLAY,
+              borderRadius: `${GANTT_BAR_RADIUS}px 0 0 ${GANTT_BAR_RADIUS}px`,
+            }}
+          />
+        ) : null}
+        {onBarPointerDown ? (
+          <HotZones
+            task={task}
+            barWidth={rect.width}
+            onBarPointerDown={onBarPointerDown}
+            onLinkPointerDown={onLinkPointerDown}
+          />
+        ) : null}
+      </div>
+      {!labelInline ? (
+        <BarLabel
+          taskId={task.id}
+          name={task.name}
+          inline={false}
+          left={rect.x + barWidth + 4 + moveOffset}
         />
       ) : null}
-      {onBarPointerDown ? (
-        <HotZones
-          task={task}
-          barWidth={rect.width}
-          onBarPointerDown={onBarPointerDown}
-          onLinkPointerDown={onLinkPointerDown}
-        />
-      ) : null}
-    </div>
+    </>
   );
 }
 

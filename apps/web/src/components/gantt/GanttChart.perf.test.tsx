@@ -72,12 +72,15 @@ describe('GanttChart 1,000 任务虚拟渲染', () => {
     const ganttRowCount = document.querySelectorAll('[data-testid^="gantt-row-"]').length;
     const wbsRowCount = document.querySelectorAll('[data-testid^="wbs-row-"]').length;
     const linkCount = document.querySelectorAll('[data-testid^="gantt-link-"]').length;
+    const labelCount = document.querySelectorAll('[data-testid^="gantt-bar-label-"]').length;
     const rowsArea = document.querySelector('[data-testid="gantt-rows"]');
     const totalHeight = rowsArea instanceof HTMLElement ? rowsArea.style.height : '';
 
     // 虚拟化：可视行数（512px/32 + overscan）远小于 1,000
     expect(ganttRowCount).toBeLessThan(60);
     expect(wbsRowCount).toBeLessThan(60);
+    // 名称标签跟随可视行渲染（需求变更 3 / D-69：不因标签放大渲染面）
+    expect(labelCount).toBeLessThanOrEqual(ganttRowCount);
     // 箭头只画可视行相关（800 条依赖中仅少量落入窗口）
     expect(linkCount).toBeLessThan(ganttRowCount * 4);
     // 但滚动容器高度仍按全量行撑开（虚拟化正确）

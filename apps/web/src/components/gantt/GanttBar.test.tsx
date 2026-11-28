@@ -77,6 +77,97 @@ describe('GanttBar 普通任务条', () => {
   });
 });
 
+describe('GanttBar 任务名称标签（需求变更 3 / D-69）', () => {
+  const monthTimeline = buildTimeline(VIEW.viewStart, VIEW.viewEnd, 'month');
+
+  it('宽条内显示任务名称，白字 ≤11px，pointer-events 不挡热区', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ name: '需求分析' })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    const label = screen.getByTestId('gantt-bar-label-t1');
+    expect(label.textContent).toBe('需求分析');
+    expect(label.className).toContain('text-white');
+    expect(label.className).toContain('text-[11px]');
+    expect(label.className).toContain('pointer-events-none');
+  });
+
+  it('极窄条（月缩放 <3 字符）名称外移条右侧，深灰小字', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ name: '需求分析' })}
+        timeline={monthTimeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    const label = screen.getByTestId('gantt-bar-label-t1');
+    expect(label.textContent).toBe('需求分析');
+    expect(label.className).not.toContain('text-white');
+    expect(label.className).toContain('text-slate-500');
+    const bar = screen.getByTestId('gantt-bar-t1');
+    // 外移标签 left = 条右缘 + 间距，不再叠在条内
+    expect(parseFloat(label.style.left)).toBeGreaterThan(parseFloat(bar.style.left));
+  });
+
+  it('日缩放 1 天任务条（32px < 36px）同样外移', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({
+          id: 'short',
+          duration: 1,
+          start: '2026-01-05',
+          finish: '2026-01-05',
+        })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    const label = screen.getByTestId('gantt-bar-label-short');
+    expect(label.className).toContain('text-slate-500');
+  });
+
+  it('里程碑任务名显示菱形右侧深灰小字', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({
+          id: 'm1',
+          name: '上线里程碑',
+          type: 'milestone',
+          duration: 0,
+          start: '2026-02-09',
+          finish: '2026-02-09',
+        })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    const label = screen.getByTestId('gantt-bar-label-m1');
+    expect(label.textContent).toBe('上线里程碑');
+    expect(label.className).toContain('text-slate-500');
+    const diamond = screen.getByTestId('gantt-milestone-m1');
+    expect(parseFloat(label.style.left)).toBeGreaterThan(parseFloat(diamond.style.left));
+  });
+
+  it('摘要括号条不渲染名称标签（保持现状）', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ id: 's1', name: '阶段', isSummary: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+      />,
+    );
+    expect(screen.queryByTestId('gantt-bar-label-s1')).toBeNull();
+  });
+});
+
 describe('GanttBar flagged 星标（需求变更 2 / D-68）', () => {
   it('flagged 任务条叠加橙色★，未标记不渲染', () => {
     const { rerender } = render(
