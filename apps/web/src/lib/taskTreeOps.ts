@@ -160,6 +160,124 @@ export function outdentTask(tasks: Task[], id: string): TreeOpResult<Task[]> {
   return { ok: true, value: renumberOrders(next) };
 }
 
+/** 选中集按先序（tasks 数组顺序）排序并去重，未知 id 过滤 */
+function sortIdsByPreorder(tasks: Task[], ids: string[]): string[] {
+  const indexById = new Map(tasks.map((task, index) => [task.id, index] as const));
+  return [...new Set(ids)]
+    .filter((id) => indexById.has(id))
+    .sort((a, b) => indexById.get(a)! - indexById.get(b)!);
+}
+
+/** 节点是否存在选中集内的祖先（沿父链上溯） */
+function hasSelectedAncestor(
+  byId: Map<string, Task>,
+  selected: Set<string>,
+  id: string,
+): boolean {
+  let current = byId.get(id);
+  while (current && current.parentId !== null) {
+    if (selected.has(current.parentId)) return true;
+    current = byId.get(current.parentId);
+  }
+  return false;
+}
+
+/**
+ * 批量降级（需求变更 12 / D-79）：选中集与其间后代构成完整先序块，块整体降一级。
+ * 块顶节点（祖先不在块内）成为块首前一同级节点的最后一个子节点，块内相对顺序不变、
+ * 各块顶的子树随迁。整批拒绝（不部分成功）：
+ * - 选中行不连续（间隔行无选中祖先）；
+ * - 块首无前一同级（含根级首行）；
+ * - 块内任一节点降级后超过 MAX_WBS_DEPTH。
+ */
+export function indentTasks(tasks: Task[], ids: string[]): TreeOpResult<Task[]> {
+  const selected = sortIdsByPreorder(tasks, ids);
+  if (selected.length === 0) return { ok: false, error: '未选中任务' };
+  const byId = new Map(tasks.map((task) => [task.id, task] as const));
+  const selectedSet = new Set(selected);
+  const firstIndex = tasks.findIndex((task) => task.id === selected[0]);
+  const lastIndex = tasks.findIndex((task) => task.id === selected[selected.length - 1]);
+  for (let i = firstIndex; i <= lastIndex; i++) {
+    const node = tasks[i]!;
+    if (!selectedSet.has(node.id) && !hasSelectedAncestor(byId, selectedSet, node.id)) {
+      return { ok: false, error: '批量降级被拒绝：选中行不连续' };
+    }
+  }
+  const blockFirst = byId.get(selected[0]!)!;
+  const siblings = childrenOf(tasks, blockFirst.parentId);
+  const siblingIndex = siblings.findIndex((task) => task.id === blockFirst.id);
+  if (siblingIndex <= 0) {
+    return { ok: false, error: '批量降级被拒绝：首个选中行前没有同级任务' };
+  }
+  const prev = siblings[siblingIndex - 1]!;
+  const tops = selected.filter((id) => !hasSelectedAncestor(byId, selectedSet, id));
+  let maxDepth = 0;
+  for (const topId of tops) {
+    maxDepth = Math.max(maxDepth, taskDepth(tasks, topId) + maxSubtreeDepth(tasks, topId) - 1);
+  }
+  if (maxDepth + 1 > MAX_WBS_DEPTH) {
+    return { ok: false, error: `批量降级后超过最大层级 ${MAX_WBS_DEPTH}` };
+  }
+  const subtreeOf = tops.map((topId) => {
+    const idsSet = new Set(collectSubtreeIds(tasks, topId));
+    return tasks.filter((task) => idsSet.has(task.id));
+  });
+  const movedIds = new Set(subtreeOf.flat().map((task) => task.id));
+  const detached = tasks.filter((task) => !movedIds.has(task.id));
+  const block = subtreeOf.flatMap((subtree, i) =>
+    subtree.map((task) => (task.id === tops[i] ? { ...task, parentId: prev.id } : task)),
+  );
+  const insertAt = detached.findIndex((task) => task.id === prev.id) + 1;
+  const next = [...detached];
+  next.splice(insertAt, 0, ...block);
+  return { ok: true, value: renumberOrders(next) };
+}
+
+/**
+ * 批量升级（需求变更 12 / D-79）：选中集顶层节点（祖先在选中集内者被吸收去重，
+ * 后代跟随祖先移动）各自提升到原父级层级、插到原父节点之后，保持相对顺序、子树随迁。
+ * 任一顶层节点已是根级 → 整批拒绝（与单选「已经是顶级任务」不写入一致）。
+ */
+export function outdentTasks(tasks: Task[], ids: string[]): TreeOpResult<Task[]> {
+  const selected = sortIdsByPreorder(tasks, ids);
+  if (selected.length === 0) return { ok: false, error: '未选中任务' };
+  const byId = new Map(tasks.map((task) => [task.id, task] as const));
+  const selectedSet = new Set(selected);
+  const tops = selected.filter((id) => !hasSelectedAncestor(byId, selectedSet, id));
+  for (const topId of tops) {
+    if (byId.get(topId)?.parentId === null) {
+      return { ok: false, error: '批量升级被拒绝：选中包含顶级任务' };
+    }
+  }
+  const subtreeOf = new Map<string, Task[]>();
+  for (const topId of tops) {
+    const idsSet = new Set(collectSubtreeIds(tasks, topId));
+    subtreeOf.set(topId, tasks.filter((task) => idsSet.has(task.id)));
+  }
+  const movedIds = new Set([...subtreeOf.values()].flat().map((task) => task.id));
+  const next = tasks.filter((task) => !movedIds.has(task.id));
+  // 按原父分组保持先序：同父顶层节点整块插到父节点之后
+  const groups = new Map<string, string[]>();
+  for (const topId of tops) {
+    const parentId = byId.get(topId)!.parentId!; // 根级已在上方整批拒绝
+    const group = groups.get(parentId);
+    if (group) group.push(topId);
+    else groups.set(parentId, [topId]);
+  }
+  for (const [parentId, topIds] of groups) {
+    const newParentId = byId.get(parentId)?.parentId ?? null;
+    const block = topIds.flatMap((topId) =>
+      (subtreeOf.get(topId) ?? []).map((task) =>
+        task.id === topId ? { ...task, parentId: newParentId } : task,
+      ),
+    );
+    const anchor = next.findIndex((task) => task.id === parentId);
+    if (anchor === -1) next.push(...block);
+    else next.splice(anchor + 1, 0, ...block);
+  }
+  return { ok: true, value: renumberOrders(next) };
+}
+
 export type DropPosition = 'before' | 'after' | 'inside';
 
 /** 按指针在行内的纵向位置计算落点：上 30% 前插、下 30% 后插、中间放入内部；无法定位时回退 inside */

@@ -6,11 +6,13 @@ import {
   computeDropPosition,
   copySubtree,
   indentTask,
+  indentTasks,
   insertChild,
   insertSiblingAfter,
   maxSubtreeDepth,
   moveSubtree,
   outdentTask,
+  outdentTasks,
   pasteSubtree,
   removeSubtree,
   renumberOrders,
@@ -244,6 +246,181 @@ describe('拖拽移动', () => {
     expect(taskDepth(tasks, 'n9')).toBe(9);
     const result = moveSubtree(tasks, 'deep', 'n9', 'inside');
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('批量降级 indentTasks（D-79）', () => {
+  /** 断言结构：(id, parentId, order) 三元组序列 */
+  const shape = (list: Task[]): string[] =>
+    list.map((t) => `${t.id}(${t.parentId ?? 'root'}#${t.order})`);
+
+  it('3 行选 2 行连续降级：2、3 整块成为 1 的子节点，块内顺序保持', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    const result = indentTasks(tasks, ['b', 'c']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['a(root#0)', 'b(a#0)', 'c(a#1)']);
+    expect(taskDepth(result.value, 'b')).toBe(2);
+    expect(taskDepth(result.value, 'c')).toBe(2);
+  });
+
+  it('块内携带子任务随迁（间隔行为选中祖先的后代，自动并入块）', () => {
+    const tasks = makeTasks([
+      { id: 'a' },
+      { id: 'b' },
+      { id: 'b1', parentId: 'b' },
+      { id: 'c' },
+    ]);
+    const result = indentTasks(tasks, ['b', 'c']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['a(root#0)', 'b(a#0)', 'b1(b#0)', 'c(a#1)']);
+  });
+
+  it('块跨越不同父级：整块挂到块首前一同级之下（2.2、3 → 2.1.1、2.1.2）', () => {
+    const tasks = makeTasks([
+      { id: 'a' },
+      { id: 'b' },
+      { id: 'b1', parentId: 'b' },
+      { id: 'b2', parentId: 'b', order: 1 },
+      { id: 'c' },
+    ]);
+    const result = indentTasks(tasks, ['b2', 'c']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual([
+      'a(root#0)',
+      'b(root#1)',
+      'b1(b#0)',
+      'b2(b1#0)',
+      'c(b1#1)',
+    ]);
+  });
+
+  it('祖先在选中集内时以祖先为准（选中 [父,子] 等价于只动父）', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b' }, { id: 'b1', parentId: 'b' }]);
+    const result = indentTasks(tasks, ['b', 'b1']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['a(root#0)', 'b(a#0)', 'b1(b#0)']);
+  });
+
+  it('选中行不连续（间隔行无选中祖先）整批拒绝', () => {
+    // a1 与 b 之间隔着未选中的 a2（无选中祖先）→ 不连续
+    const tasks = makeTasks([
+      { id: 'a' },
+      { id: 'a1', parentId: 'a' },
+      { id: 'a2', parentId: 'a', order: 1 },
+      { id: 'b', order: 1 },
+    ]);
+    const result = indentTasks(tasks, ['a1', 'b']);
+    expect(result).toEqual({ ok: false, error: '批量降级被拒绝：选中行不连续' });
+  });
+
+  it('块首无前一同级（父级首子行）整批拒绝', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'b', order: 1 }]);
+    const result = indentTasks(tasks, ['a1', 'b']);
+    expect(result).toEqual({ ok: false, error: '批量降级被拒绝：首个选中行前没有同级任务' });
+  });
+
+  it('根级首行在选中集内（块首为根级首行）整批拒绝', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'b', order: 1 }]);
+    expect(indentTasks(tasks, ['a', 'b'])).toEqual({
+      ok: false,
+      error: '批量降级被拒绝：首个选中行前没有同级任务',
+    });
+  });
+
+  it('块内最深节点降级后超 10 层：整批拒绝（不部分成功）', () => {
+    // 链 c1..c8（第 8 层）；pad、x、y 同为第 9 层；x1 为第 10 层；
+    // 块 [x, x1, y] 整体降一级后 x1 到第 11 层 → 整批拒绝
+    const specs: Array<Partial<Task> & { id: string }> = [{ id: 'c1' }];
+    for (let i = 2; i <= 8; i++) specs.push({ id: `c${i}`, parentId: `c${i - 1}` });
+    specs.push({ id: 'pad', parentId: 'c8' });
+    specs.push({ id: 'x', parentId: 'c8', order: 1 });
+    specs.push({ id: 'x1', parentId: 'x' });
+    specs.push({ id: 'y', parentId: 'c8', order: 2 });
+    const tasks = makeTasks(specs);
+    expect(taskDepth(tasks, 'x1')).toBe(10);
+    const result = indentTasks(tasks, ['x', 'y']);
+    expect(result).toEqual({ ok: false, error: '批量降级后超过最大层级 10' });
+    // 纯函数不改输入
+    expect(taskDepth(tasks, 'x')).toBe(9);
+  });
+
+  it('边界允许：块降级后最深恰好 10 层', () => {
+    const specs: Array<Partial<Task> & { id: string }> = [{ id: 'c1' }];
+    for (let i = 2; i <= 8; i++) specs.push({ id: `c${i}`, parentId: `c${i - 1}` });
+    specs.push({ id: 'pad', parentId: 'c8' });
+    specs.push({ id: 'x', parentId: 'c8', order: 1 });
+    specs.push({ id: 'y', parentId: 'c8', order: 2 });
+    const tasks = makeTasks(specs);
+    const result = indentTasks(tasks, ['x', 'y']);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(taskDepth(result.value, 'x')).toBe(10);
+    expect(taskDepth(result.value, 'y')).toBe(10);
+  });
+});
+
+describe('批量升级 outdentTasks（D-79）', () => {
+  /** 断言结构：(id, parentId, order) 三元组序列 */
+  const shape = (list: Task[]): string[] =>
+    list.map((t) => `${t.id}(${t.parentId ?? 'root'}#${t.order})`);
+
+  it('同父多行提升保持相对顺序（1.1、1.2 → 2、3）', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'a2', parentId: 'a', order: 1 }]);
+    const result = outdentTasks(tasks, ['a1', 'a2']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['a(root#0)', 'a1(root#1)', 'a2(root#2)']);
+  });
+
+  it('子树随迁：摘要及后代整体提升（含摘要子树的批量升级）', () => {
+    const tasks = makeTasks([
+      { id: 'a' },
+      { id: 's', parentId: 'a' },
+      { id: 's1', parentId: 's' },
+      { id: 'a2', parentId: 'a', order: 1 },
+    ]);
+    const result = outdentTasks(tasks, ['s', 'a2']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['a(root#0)', 's(root#1)', 's1(s#0)', 'a2(root#2)']);
+  });
+
+  it('祖先在选中集内时以祖先为准（后代跟随移动，去重）', () => {
+    const tasks = makeTasks([
+      { id: 'p' },
+      { id: 'p1', parentId: 'p' },
+      { id: 'p1a', parentId: 'p1' },
+      { id: 'p2', parentId: 'p', order: 1 },
+    ]);
+    // 选中 [p1, p1a]：p1a 被 p1 吸收，只提升 p1（子树随迁）
+    const result = outdentTasks(tasks, ['p1', 'p1a']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['p(root#0)', 'p1(root#1)', 'p1a(p1#0)', 'p2(p#0)']);
+  });
+
+  it('非连续选中各自提升到各自父级层级', () => {
+    const tasks = makeTasks([
+      { id: 'p' },
+      { id: 'p1', parentId: 'p' },
+      { id: 'q', order: 1 },
+      { id: 'q1', parentId: 'q' },
+    ]);
+    const result = outdentTasks(tasks, ['p1', 'q1']);
+    if (!result.ok) throw new Error(result.error);
+    expect(shape(result.value)).toEqual(['p(root#0)', 'p1(root#1)', 'q(root#2)', 'q1(root#3)']);
+  });
+
+  it('含根级节点整批拒绝（与单选「已经是顶级任务」一致，不部分成功）', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'b', order: 1 }]);
+    expect(outdentTasks(tasks, ['a1', 'b'])).toEqual({
+      ok: false,
+      error: '批量升级被拒绝：选中包含顶级任务',
+    });
+  });
+
+  it('单行批量升级与单选 outdentTask 等价', () => {
+    const tasks = makeTasks([{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'a2', parentId: 'a', order: 1 }]);
+    const batch = outdentTasks(tasks, ['a1']);
+    const single = outdentTask(tasks, 'a1');
+    expect(batch).toEqual(single);
   });
 });
 
