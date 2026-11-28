@@ -5,6 +5,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      // MV3 扩展产物（D-77，gitignored）：build:extension 输出，eslint 不得扫描
+      '**/dist-extension/**',
       '**/coverage/**',
       '**/node_modules/**',
       // Playwright 产物（gitignored）：失败的 e2e 会留下 trace 资源，eslint 不得扫描

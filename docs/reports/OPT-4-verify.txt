@@ -1,0 +1,79 @@
+OPT-4 验证报告：打包 Chrome/Edge MV3 浏览器扩展（D-77，2026-11-28）
+================================================================
+
+变更范围
+- 新增 apps/web/extension/manifest.json（MV3 模板：name「PlanMini 项目管理」、
+  version 1.0.0、icons 16/32/48/128、action.default_popup=index.html、
+  permissions=[]、无 background/service_worker）
+- 新增 apps/web/vite.extension.config.ts：引用基础 vite.config.ts 并覆盖——
+  base './' 相对路径、禁用 vite-plugin-pwa（仅保留 react 插件）、
+  define 注入 import.meta.env.VITE_PLANMINI_ROUTER='hash'（路由开关）
+- apps/web/src/main.tsx：VITE_PLANMINI_ROUTER==='hash' 时切 HashRouter；
+  主构建/dev/e2e 未定义该变量恒走 BrowserRouter（新增 src/globals.d.ts 类型）
+- scripts/generate-pwa-icons.ts：renderIcon 导出复用 + import.meta.main 守卫
+  （行为不变，gen:icons 直接运行仍生成原三张 PWA 图标）
+- 新增 scripts/build-extension.ts：构建 → 拷 manifest → 纯 Node 生成
+  extension-16/32/48/128.png → 产物断言 → 系统 zip（缺失时跳过）
+- 新增 scripts/lib/extension-artifact.ts（断言纯函数：manifest 结构守卫 /
+  文件齐全无 SW 残留 / 全文无以 / 开头的资源引用）+ scripts/build-extension.test.ts
+- scripts/vitest.config.ts：include 增 build-extension.test.ts（verify:excel 同跑）
+- 新增 scripts/verify-extension.ts（Playwright 持久上下文 --load-extension 真机验证）
+- 根 package.json 增 build:extension / verify:extension；
+  .gitignore 增 dist-extension、dist-extension.zip；.prettierignore 增 dist-extension；
+  eslint ignores 增 **/dist-extension/**；apps/web/tsconfig.json include 增
+  vite.extension.config.ts
+- docs/EXTENSION.md（新增）、README「日常使用」节扩展入口、DECISIONS.md D-77、
+  TASKS.md OPT-4 小节
+- 主构建 / e2e 用例 / 既有组件零改动（仅 main.tsx 加 5 行开关）
+
+验证命令与退出码
+- pnpm build:extension  exit 0（13 个文件断言通过 + dist-extension.zip 15 项）
+- pnpm verify:extension exit 0（真机加载扩展全过，见下）
+- pnpm verify           exit 0（lint + typecheck + test + build）
+- pnpm verify:excel     exit 0（2 文件 14 测试，含新增扩展产物断言 5 测试）
+- pnpm e2e              exit 0（chromium/firefox/webkit 7 passed / 2 skipped，与基线一致）
+
+测试规模（verify 内）
+- packages/core      143 passed（双时区各一遍）
+- packages/exporter   32 passed
+- packages/importer   34 passed
+- apps/web           461 passed（46 文件，主构建不受影响）
+- scripts（verify:excel）14 passed（原 9 + 扩展产物断言 5）
+
+perf 断言（schedule.perf，阈值 best-of-3 < 200ms，双时区均通过）
+- TZ=Asia/Shanghai：best=115.5ms all=[137.0, 115.5, 171.6]ms
+- TZ=America/Los_Angeles：best=54.7ms all=[177.8, 54.7, 219.3]ms
+- 无假失败，未触发隔离单跑取证
+
+关键场景结果
+1. 扩展产物结构：dist-extension/ = manifest.json + index.html + assets/
+   （index-*.js 492KB + src-*.js 5KB + exceljs.min-*.js 939KB + index-*.css）+
+   icons/（extension-16/32/48/128.png + pwa-192/512/maskable-512.png）；
+   index.html 全部相对引用（./assets/...、./icons/pwa-192.png）；
+   ExcelJS 动态 import chunk 路径被 vite 改写为 import("./exceljs.min-*.js")
+   （grep 实测，相对路径可加载）
+2. manifest 结构守卫：permissions 非空 / background / host_permissions /
+   manifest_version 2 / 非法 version / icons 缺 128 → 全部拒绝（测试钉住）
+3. 绝对路径扫描："/assets/x.js" 类引用被抓；"./assets/x.js"、协议相对
+   "//cdn/x.js"、普通字符串与正则不误报（测试钉住）；真实产物 0 违规
+4. 路由开关：扩展构建 define 替换 VITE_PLANMINI_ROUTER（产物内 0 处残留，
+   HashRouter 生效）；主构建产物 0 处 VITE_ 引用（静态折叠为 BrowserRouter 分支）；
+   真机断言 URL=chrome-extension://<id>/index.html#/project/<id>（#/ 路由在）
+5. 真机验证（Playwright 无头 chromium + --load-extension，channel=chromium）：
+   - chrome://extensions 经 developerPrivate 读到 UNPACKED + ENABLED
+   - 页面渲染「PlanMini 项目管理」标题 + 项目列表 UI
+   - 新建项目（2026-12-01 开始）→ 加 1 个根任务 → URL 出现 #/project/
+   - 1200ms（>500ms 自动保存防抖）后刷新：任务行仍在
+   - 回 index.html#/：项目卡片可见（IndexedDB 在扩展 origin 跨页面持久）
+   - 无未捕获 pageerror
+
+已知边界 / 风险
+- action.default_popup=index.html 超出 spec「action.default_title」字面：
+  点工具栏图标即开应用（popup 形态），不弹 popup 则图标无动作、只能手敲
+  chrome-extension://<id>/index.html；为「无需服务即可使用」目标所必需，
+  如嫌 popup 窄可删该字段改走 URL 直开
+- 扩展与网页版 origin 不同，数据互不相通：迁移走「导出 JSON → 导入」，
+  已写 docs/EXTENSION.md；卸载扩展/清浏览数据会丢数据，需定期导出备份
+- 无头加载扩展依赖 Playwright chromium channel --headless=new（1.49 实测可用）；
+  环境不支持时 verify:extension 非零退出，降级为产物断言 + 人工加载（文档已写）
+- 公司策略若禁开发者模式，此路不通 → https 托管 + PWA（文档已写）

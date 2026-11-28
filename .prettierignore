@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-extension
 coverage
 pnpm-lock.yaml
 docs

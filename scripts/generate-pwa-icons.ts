@@ -147,7 +147,8 @@ function encodePng(size: number, rgba: Uint8Array): Uint8Array {
   ]);
 }
 
-function renderIcon(size: number, maskable: boolean): Uint8Array {
+/** 渲染一张图标 PNG（导出供 build-extension.ts 复用生成 16/32/48/128 扩展图标，D-77） */
+export function renderIcon(size: number, maskable: boolean): Uint8Array {
   const rgba = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -171,4 +172,7 @@ function main(): void {
   }
 }
 
-main();
+// 直接运行（pnpm gen:icons）才生成 PWA 图标；被 build-extension.ts import 时不执行（D-77）
+if (import.meta.main) {
+  main();
+}

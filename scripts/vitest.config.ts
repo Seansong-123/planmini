@@ -1,9 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
-/** verify:excel 专用配置：只跑 scripts/verify-excel.test.ts（Node 环境） */
+/** verify:excel 专用配置：跑 scripts/ 下的 Node 环境测试（Excel 读回校验 + 扩展产物断言 D-77） */
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['scripts/verify-excel.test.ts'],
+    include: ['scripts/verify-excel.test.ts', 'scripts/build-extension.test.ts'],
   },
 });

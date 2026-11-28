@@ -19,6 +19,8 @@
     "gen:icons": "node scripts/generate-pwa-icons.ts",
     "gen:sample": "vitest run --config scripts/vitest.gen-sample.config.ts",
     "check:offline": "node scripts/offline-check.ts",
+    "build:extension": "node scripts/build-extension.ts",
+    "verify:extension": "node scripts/verify-extension.ts",
     "format": "prettier --write .",
     "perf": "node scripts/perf-benchmark.ts"
   },

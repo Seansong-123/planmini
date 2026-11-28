@@ -67,3 +67,14 @@
 - [x] OPT-4 WBS 列宽拖拽调整：分隔线拖拽 + 双击恢复 + localStorage 持久化（D-70）
 - [x] OPT-5 缺陷修复：状态栏与 WBS 最后一行叠印（WbsEditor 根节点缺 min-h-0，D-71）；P2 修复：列宽拖拽热区被 overflow-hidden 裁剪
 - [x] OPT-6 甘特图导出 PNG/SVG：全项目重排版独立 SVG + 浏览器 canvas 光栅化（2x 降 scale 保护），零新增依赖（D-72）
+
+## OPT-4 浏览器扩展打包（2026-11-28 用户提出，D-77）
+- [x] MV3 扩展打包：`pnpm build:extension` 一条命令产出 apps/web/dist-extension/
+  （独立 vite.extension.config.ts：base './' 相对路径、禁用 vite-plugin-pwa、
+  define 注入 VITE_PLANMINI_ROUTER='hash' 切 HashRouter，主构建/e2e 零改动）；
+  manifest 模板 apps/web/extension/manifest.json（permissions=[]、无 SW）、
+  纯 Node 生成 16/32/48/128 图标、产物断言 + 系统 zip（D-77）
+- [x] 真机验证 `pnpm verify:extension`（Playwright --load-extension）：加载 → 渲染 →
+  新建项目+加任务 → 刷新持久（扩展 origin IndexedDB）全过；
+  产物断言测试 scripts/build-extension.test.ts 入 verify:excel；
+  文档 docs/EXTENSION.md + README 日常使用节

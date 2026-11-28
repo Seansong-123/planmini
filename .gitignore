@@ -22,3 +22,7 @@ docs/reports/*.tmp
 
 # release archive (M8-3)：zip 不入 git，打包命令见 README
 release
+
+# MV3 浏览器扩展产物（D-77）：可随时由 pnpm build:extension 重建
+dist-extension
+dist-extension.zip
