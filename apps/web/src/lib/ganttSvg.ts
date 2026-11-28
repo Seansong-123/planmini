@@ -45,6 +45,8 @@ export interface GanttSvgExportOptions {
   zoom: GanttZoom;
   /** 左侧窄列渲染 WBS+任务名（默认 true，宽度自适应最长任务名，上限 260px） */
   includeTaskNames?: boolean;
+  /** 注入「今天」（ISODate，缺省取系统当前日期）；D-73 导出轴永远并入今天，测试注入保证确定性 */
+  today?: ISODate;
 }
 
 export const GANTT_SVG_FONT_FAMILY =
@@ -94,10 +96,14 @@ export function formatGanttRange(minStart: string, maxFinish: string): string {
   return `${minStart} → ${maxFinish}`;
 }
 
-/** 导出日期范围：项目最早开始前 1 天 → 最晚完成后 1 天（D-72） */
+/**
+ * 导出日期范围（D-73）：min(最早开始, 今天) 前 1 天 → max(最晚完成, 今天) 后 1 天。
+ * 今天永远落在轴范围内 → 今日线必画（D-72 旧口径不含今天，today 在项目周期外时今日线丢失）。
+ */
 export function ganttExportRange(
   project: Project,
   schedule: ScheduleResult,
+  today: ISODate,
 ): { rangeStart: ISODate; rangeEnd: ISODate } {
   let min = project.startDate;
   let max = schedule.projectFinish || project.startDate;
@@ -105,6 +111,8 @@ export function ganttExportRange(
     if (task.start < min) min = task.start;
     if (task.finish > max) max = task.finish;
   }
+  if (today < min) min = today;
+  if (today > max) max = today;
   return { rangeStart: addCalendarDays(min, -1), rangeEnd: addCalendarDays(max, 1) };
 }
 
@@ -233,14 +241,14 @@ function renderGrid(
   return parts.join('');
 }
 
-/** 今日线（在轴范围内才画）：红虚线 + 顶部「今天」标注 */
+/** 今日线（today 由调用方注入，D-73；在轴范围内才画）：红虚线 + 顶部「今天」标注 */
 function renderToday(
   timeline: GanttTimeline,
   chartX: number,
   yRows: number,
   rowCount: number,
+  today: ISODate,
 ): string {
-  const today = formatDateOnly(new Date());
   if (today < timeline.axisStart || today > timeline.axisEnd) return '';
   const index = dayIndexOf(timeline, today);
   const x = chartX + (timeline.dayOffsets[index] ?? 0) + dayWidthAt(timeline, index) / 2;
@@ -389,7 +397,8 @@ export function buildGanttSvg(
     throw new Error('项目没有任务，无法导出甘特图');
   }
   const includeTaskNames = options.includeTaskNames ?? true;
-  const { rangeStart, rangeEnd } = ganttExportRange(project, schedule);
+  const today = options.today ?? formatDateOnly(new Date());
+  const { rangeStart, rangeEnd } = ganttExportRange(project, schedule, today);
   const timeline = buildTimeline(rangeStart, rangeEnd, options.zoom);
   const nameCol = includeTaskNames ? nameColumnWidth(schedule.tasks) : 0;
   const chartX = MARGIN + nameCol + (includeTaskNames ? 8 : 0);
@@ -413,13 +422,13 @@ export function buildGanttSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${GANTT_SVG_FONT_FAMILY}" data-range="${rangeStart}..${rangeEnd}">`,
     `<rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`,
     `<text x="${MARGIN}" y="${MARGIN + 16}" font-size="16" font-weight="700" fill="#0f172a">${esc(project.name)}</text>`,
-    `<text x="${MARGIN + textWidth(project.name, 16) + 12}" y="${MARGIN + 16}" font-size="12" fill="${COLOR_EXTERNAL_LABEL}">${esc(formatGanttRange(rangeStart, rangeEnd))}</text>`,
+    `<text x="${MARGIN + textWidth(project.name, 16) + 12}" y="${MARGIN + 16}" font-size="12" fill="${COLOR_EXTERNAL_LABEL}">${esc(formatGanttRange(schedule.projectStart, schedule.projectFinish))}</text>`,
     renderLegend(MARGIN, MARGIN + 34),
     renderHeader(timeline, chartX, yHeader),
     renderGrid(timeline, chartX, yRows, rowCount, project.calendar),
     rows,
     deps,
-    renderToday(timeline, chartX, yRows, rowCount),
+    renderToday(timeline, chartX, yRows, rowCount, today),
     `<defs><marker id="gantt-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M 0 0 L 6 3 L 0 6 z" fill="${COLOR_LINK_NORMAL}"/></marker><marker id="gantt-arrow-critical" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M 0 0 L 6 3 L 0 6 z" fill="${COLOR_LINK_CRITICAL}"/></marker></defs>`,
     '</svg>',
   ].join('');
