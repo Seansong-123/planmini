@@ -1,6 +1,7 @@
 /**
- * 拖拽几何纯函数测试（主文档 6.5 / 12.6 M5-2）。
- * deltaDays 换算、SNET 新开始（非工作日顺延）、改工期反算、热区判定。
+ * 拖拽几何纯函数测试（主文档 6.5 / 12.6 M5-2 / D-76）。
+ * deltaDays 换算、SNET 新开始（非工作日顺延）、改工期反算、热区判定、
+ * 进度换算与进度热区几何（工期热区优先）。
  */
 import { describe, expect, it } from 'vitest';
 import type { WorkCalendar } from '@planmini/core';
@@ -8,6 +9,8 @@ import { buildTimeline, viewportRange } from './timeline';
 import {
   barHotZone,
   computeDeltaDays,
+  computeProgressFromX,
+  progressHandleZone,
   pxPerDayOf,
   resolveMovedStart,
   resolveResizeDuration,
@@ -92,5 +95,70 @@ describe('barHotZone（热区判定，主文档 6.5）', () => {
     expect(barHotZone(20, 5)).toBe('link-in');
     expect(barHotZone(20, 12)).toBe('body');
     expect(barHotZone(20, 18)).toBe('resize');
+  });
+});
+
+describe('computeProgressFromX（进度换算，D-76）', () => {
+  const BAR_LEFT = 200;
+  const BAR_WIDTH = 160;
+
+  it('50% 位置 → 50（条中点按下）', () => {
+    expect(computeProgressFromX(BAR_LEFT + BAR_WIDTH / 2, BAR_LEFT, BAR_WIDTH)).toBe(50);
+  });
+
+  it('按条宽比例四舍五入（25% → 25，31.25% → 31）', () => {
+    expect(computeProgressFromX(BAR_LEFT + BAR_WIDTH * 0.25, BAR_LEFT, BAR_WIDTH)).toBe(25);
+    expect(computeProgressFromX(BAR_LEFT + 50, BAR_LEFT, BAR_WIDTH)).toBe(31);
+  });
+
+  it('拖出条左缘钳制 0、拖出条右缘钳制 100', () => {
+    expect(computeProgressFromX(BAR_LEFT - 500, BAR_LEFT, BAR_WIDTH)).toBe(0);
+    expect(computeProgressFromX(BAR_LEFT, BAR_LEFT, BAR_WIDTH)).toBe(0);
+    expect(computeProgressFromX(BAR_LEFT + BAR_WIDTH, BAR_LEFT, BAR_WIDTH)).toBe(100);
+    expect(computeProgressFromX(BAR_LEFT + BAR_WIDTH + 500, BAR_LEFT, BAR_WIDTH)).toBe(100);
+  });
+});
+
+describe('progressHandleZone（进度热区几何，D-76）', () => {
+  const BAR_WIDTH = 160;
+
+  it('中间进度：填充右缘 ±5px（宽 10px 居中于填充边）', () => {
+    // 40%：edge = 64 → [59, 69]
+    expect(progressHandleZone(BAR_WIDTH, 40)).toEqual({ left: 59, width: 10, edgeOffset: 5 });
+    expect(progressHandleZone(BAR_WIDTH, 50)).toEqual({ left: 75, width: 10, edgeOffset: 5 });
+  });
+
+  it('进度 0%：热区退化为条左端 5px（从左端拖出即 >0）', () => {
+    expect(progressHandleZone(BAR_WIDTH, 0)).toEqual({ left: 0, width: 5, edgeOffset: 0 });
+  });
+
+  it('进度 100%：右端 0–6px 归工期热区，进度热区退到填充内侧（右 6–10px）', () => {
+    const zone = progressHandleZone(BAR_WIDTH, 100);
+    // 填充右缘 = 条右缘 160；工期热区占 [154, 160]，进度热区只能退到 [150, 154]
+    expect(zone).toEqual({ left: 150, width: 4, edgeOffset: 10 });
+    expect(zone && zone.left + zone.width).toBe(BAR_WIDTH - 6);
+  });
+
+  it('优先级钉死：任意进度下热区右界 ≤ 条宽-6（与工期热区不重叠）', () => {
+    for (let progress = 0; progress <= 100; progress += 1) {
+      const zone = progressHandleZone(BAR_WIDTH, progress);
+      if (!zone) continue;
+      expect(zone.left + zone.width).toBeLessThanOrEqual(BAR_WIDTH - 6);
+    }
+  });
+
+  it('高进度热区被工期热区压缩时向填充内侧延伸，保持 ≥4px 可抓', () => {
+    // 95%：edge = 152，右界压到 154 → 左界延伸到 150 前，仍留 [147, 154] 中可抓部分
+    const zone = progressHandleZone(BAR_WIDTH, 95);
+    expect(zone && zone.width).toBeGreaterThanOrEqual(4);
+    expect(progressHandleZone(BAR_WIDTH, 97)?.left).toBe(150);
+  });
+
+  it('窄条退化与极窄条不渲染', () => {
+    // 8px 条（周缩放 1 天任务）50%：避让右 6px 后退化为 [0, 2]
+    expect(progressHandleZone(8, 50)).toEqual({ left: 0, width: 2, edgeOffset: 4 });
+    // 2px 条避让后无可抓宽度 → 不渲染
+    expect(progressHandleZone(2, 50)).toBeNull();
+    expect(progressHandleZone(0, 50)).toBeNull();
   });
 });

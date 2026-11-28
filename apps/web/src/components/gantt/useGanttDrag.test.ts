@@ -1,7 +1,8 @@
 /**
- * 拖拽会话 hook 测试（主文档 6.5 / 12.6 M5-2）。
+ * 拖拽会话 hook 测试（主文档 6.5 / 12.6 M5-2 / D-76）。
  * jsdom 下直接驱动 pointerdown/move/up 序列：SNET 写入、后继顺延、
- * 改工期、<1 取消、里程碑整体拖动、摘要不可拖、一次拖拽一条历史、撤销恢复。
+ * 改工期、<1 取消、里程碑整体拖动、摘要不可拖、一次拖拽一条历史、撤销恢复、
+ * 进度填充拖拽（预览不写库、一次提交、钳制、点击无历史、里程碑/摘要不可拖）。
  */
 import { act, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -67,6 +68,20 @@ function taskOf(id: string): ScheduledTask {
   const task = useProjectStore.getState().schedule?.byId[id];
   if (!task) throw new Error(`任务 ${id} 不存在`);
   return task;
+}
+
+/** 进度拖拽指针：currentTarget.parentElement 为带矩形桩的条元素（t1 条左缘 100、宽 160） */
+function makeProgressPointer(clientX: number, barLeft = 100, barWidth = 160): React.PointerEvent {
+  const bar = {
+    getBoundingClientRect: () => ({ left: barLeft, width: barWidth }),
+  };
+  return {
+    clientX,
+    pointerId: 1,
+    pointerType: 'mouse',
+    isPrimary: true,
+    currentTarget: { parentElement: bar },
+  } as unknown as React.PointerEvent;
 }
 
 beforeEach(() => {
@@ -228,6 +243,162 @@ describe('里程碑与摘要（M5-2）', () => {
     const { result } = await setupDrag(SUMMARY_SPEC);
     act(() => {
       result.current.beginDrag(taskOf('s1'), 'body', makePointer(100));
+    });
+    expect(result.current.preview).toBeNull();
+    expect(useProjectStore.getState().history.undo).toHaveLength(0);
+  });
+});
+
+describe('拖进度填充（D-76）', () => {
+  /** t1 条左缘 clientX=100、宽 160（01-05..01-09，5 天 × 32px） */
+  const BAR_LEFT = 100;
+  const BAR_WIDTH = 160;
+
+  it('拖到条中点：预览 50% 不写库，松手一次提交 + 撤销恢复 + 重做', async () => {
+    const PROGRESS_SPEC: SeedProjectSpec = {
+      startDate: '2026-01-05',
+      tasks: [{ id: 't1', name: '需求分析', duration: 5, progress: 20 }],
+    };
+    const { result } = await setupDrag(PROGRESS_SPEC);
+    // 20% 填充缘在 132，±5 热区内 132 处按下
+    act(() => {
+      result.current.beginDrag(taskOf('t1'), 'progress', makeProgressPointer(132));
+    });
+    expect(result.current.preview).toEqual({
+      taskId: 't1',
+      mode: 'progress',
+      deltaDays: 0,
+      progress: 20,
+    });
+    act(() => {
+      firePointerMove(BAR_LEFT + BAR_WIDTH / 2);
+    });
+    expect(result.current.preview).toEqual({
+      taskId: 't1',
+      mode: 'progress',
+      deltaDays: 0,
+      progress: 50,
+    });
+    // 预览态不写库、无历史
+    const during = useProjectStore.getState();
+    expect(during.project?.tasks.find((t) => t.id === 't1')?.progress).toBe(20);
+    expect(during.history.undo).toHaveLength(0);
+    act(() => {
+      firePointerUp(BAR_LEFT + BAR_WIDTH / 2);
+    });
+    expect(result.current.preview).toBeNull();
+    const store = useProjectStore.getState();
+    expect(store.project?.tasks.find((t) => t.id === 't1')?.progress).toBe(50);
+    expect(store.schedule?.byId.t1?.progress).toBe(50);
+    // 日期/约束不受进度拖拽影响
+    expect(store.project?.tasks.find((t) => t.id === 't1')?.constraint).toEqual({
+      type: 'ASAP',
+    });
+    expect(store.schedule?.byId.t1?.start).toBe('2026-01-05');
+    // 一次拖拽一条历史，可撤销
+    expect(store.history.undo).toHaveLength(1);
+    expect(store.history.undo[0]?.label).toBe('更新进度');
+    act(() => {
+      useProjectStore.getState().undo();
+    });
+    expect(useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.progress).toBe(20);
+    act(() => {
+      useProjectStore.getState().redo();
+    });
+    expect(useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.progress).toBe(50);
+  });
+
+  it('拖出条两端钳制 0 与 100', async () => {
+    const { result } = await setupDrag();
+    act(() => {
+      result.current.beginDrag(taskOf('t1'), 'progress', makeProgressPointer(102));
+    });
+    act(() => {
+      firePointerMove(BAR_LEFT - 500);
+    });
+    expect(result.current.preview?.progress).toBe(0);
+    act(() => {
+      firePointerMove(BAR_LEFT + BAR_WIDTH + 500);
+    });
+    expect(result.current.preview?.progress).toBe(100);
+    act(() => {
+      firePointerUp(BAR_LEFT + BAR_WIDTH + 500);
+    });
+    expect(useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.progress).toBe(
+      100,
+    );
+  });
+
+  it('点击（无位移）松手：不改进度、不产历史', async () => {
+    const { result } = await setupDrag();
+    act(() => {
+      result.current.beginDrag(taskOf('t1'), 'progress', makeProgressPointer(102));
+    });
+    act(() => {
+      firePointerUp(102);
+    });
+    const store = useProjectStore.getState();
+    expect(store.history.undo).toHaveLength(0);
+    expect(store.project?.tasks.find((t) => t.id === 't1')?.progress).toBe(0);
+  });
+
+  it('拖回原进度松手：不产历史', async () => {
+    const PROGRESS_SPEC: SeedProjectSpec = {
+      startDate: '2026-01-05',
+      tasks: [{ id: 't1', name: '需求分析', duration: 5, progress: 40 }],
+    };
+    const { result } = await setupDrag(PROGRESS_SPEC);
+    // 40% 填充缘 clientX = 100 + 64 = 164
+    act(() => {
+      result.current.beginDrag(taskOf('t1'), 'progress', makeProgressPointer(164));
+    });
+    act(() => {
+      firePointerMove(BAR_LEFT + BAR_WIDTH / 2); // 50%
+    });
+    expect(result.current.preview?.progress).toBe(50);
+    act(() => {
+      firePointerMove(164); // 拖回 40%
+    });
+    act(() => {
+      firePointerUp(164);
+    });
+    const store = useProjectStore.getState();
+    expect(store.project?.tasks.find((t) => t.id === 't1')?.progress).toBe(40);
+    expect(store.history.undo).toHaveLength(0);
+  });
+
+  it('0% 起拖：条左端热区拖到 40% 提交', async () => {
+    const { result } = await setupDrag();
+    act(() => {
+      result.current.beginDrag(taskOf('t1'), 'progress', makeProgressPointer(102));
+    });
+    act(() => {
+      firePointerMove(BAR_LEFT + BAR_WIDTH * 0.4);
+    });
+    expect(result.current.preview?.progress).toBe(40);
+    act(() => {
+      firePointerUp(BAR_LEFT + BAR_WIDTH * 0.4);
+    });
+    expect(useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.progress).toBe(40);
+    expect(useProjectStore.getState().history.undo[0]?.label).toBe('更新进度');
+  });
+
+  it('里程碑与摘要不可拖进度：beginDrag 忽略', async () => {
+    const MIXED_SPEC: SeedProjectSpec = {
+      startDate: '2026-01-05',
+      tasks: [
+        { id: 'm1', name: '上线', type: 'milestone', duration: 0 },
+        { id: 's1', name: '阶段', parentId: null, order: 0 },
+        { id: 't1', name: '编码', parentId: 's1', order: 0, duration: 3 },
+      ],
+    };
+    const { result } = await setupDrag(MIXED_SPEC);
+    act(() => {
+      result.current.beginDrag(taskOf('m1'), 'progress', makeProgressPointer(102));
+    });
+    expect(result.current.preview).toBeNull();
+    act(() => {
+      result.current.beginDrag(taskOf('s1'), 'progress', makeProgressPointer(102));
     });
     expect(result.current.preview).toBeNull();
     expect(useProjectStore.getState().history.undo).toHaveLength(0);

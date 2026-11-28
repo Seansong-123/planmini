@@ -30,6 +30,8 @@ export const COLOR_ROW_SELECTED = '#EAF0FF';
 export const COLOR_ROW_LINK_TARGET = '#DBEAFE';
 /** 进度深色填充（叠加在任务条颜色之上） */
 export const COLOR_PROGRESS_OVERLAY = 'rgba(0, 0, 0, 0.3)';
+/** 进度拖拽手柄线（hover 显示于填充右缘，D-76） */
+export const COLOR_PROGRESS_HANDLE = '#111827';
 /** 摘要条（黑色括号形） */
 export const COLOR_SUMMARY = '#111827';
 /** 普通里程碑（深灰） */

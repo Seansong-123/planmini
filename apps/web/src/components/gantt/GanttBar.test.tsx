@@ -436,3 +436,133 @@ describe('GanttBar 拖拽预览与热区（M5-2）', () => {
     expect(pressed).toEqual(['body']);
   });
 });
+
+describe('GanttBar 进度拖拽热区（D-76）', () => {
+  /** 标准条：left 224、宽 160（01-05..01-09，5 天 × 32px） */
+  const BAR_WIDTH = 160;
+  const mouseDown = (el: Element, clientX: number): void => {
+    fireEvent(el, new MouseEvent('pointerdown', { clientX, bubbles: true }));
+  };
+
+  it('中间进度：热区居填充右缘 ±5px，cursor col-resize，hover 手柄线装饰', () => {
+    render(
+      <GanttBar
+        task={makeScheduled({ progress: 40 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={() => undefined}
+      />,
+    );
+    const handle = screen.getByTestId('gantt-progress-handle-t1');
+    // 40%：edge = 64 → 热区 [59, 69]
+    expect(handle.style.left).toBe('59px');
+    expect(handle.style.width).toBe('10px');
+    expect(handle.style.cursor).toBe('col-resize');
+    expect(handle.className).toContain('group');
+    const line = handle.firstElementChild as HTMLElement;
+    expect(line.className).toContain('pointer-events-none');
+    expect(line.className).toContain('group-hover:opacity-100');
+    // 手柄线标示填充右缘：line 中心（条坐标）= zone 左缘 + line 偏移 + 1 = 64
+    expect(parseFloat(handle.style.left) + parseFloat(line.style.left) + 1).toBe(64);
+  });
+
+  it('进度 0%：热区退化为条左端 5px（从左端拖出即 >0）', () => {
+    render(
+      <GanttBar
+        task={makeScheduled()}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={() => undefined}
+      />,
+    );
+    const handle = screen.getByTestId('gantt-progress-handle-t1');
+    expect(handle.style.left).toBe('0px');
+    expect(handle.style.width).toBe('5px');
+  });
+
+  it('进度 100%：右端 0–6px 仍归工期热区（几何不重叠），进度从填充内侧右 6–10px 进入', () => {
+    const pressed: string[] = [];
+    render(
+      <GanttBar
+        task={makeScheduled({ progress: 100 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={(_task, zone) => pressed.push(zone)}
+      />,
+    );
+    const handle = screen.getByTestId('gantt-progress-handle-t1');
+    // 热区 [150, 154] = 右 6–10px，填充内侧；右界 = 条宽-6，与工期热区（右 0–6px）不重叠
+    expect(handle.style.left).toBe('150px');
+    expect(handle.style.width).toBe('4px');
+    expect(parseFloat(handle.style.left) + parseFloat(handle.style.width)).toBe(BAR_WIDTH - 6);
+    const resize = screen.getByTestId('gantt-hot-resize-t1');
+    expect(resize.style.width).toBe('6px');
+    // 右端按下仍是工期热区；内侧按下是进度热区
+    mouseDown(resize, 0);
+    mouseDown(handle, 0);
+    expect(pressed).toEqual(['resize', 'progress']);
+  });
+
+  it('摘要与里程碑不渲染进度热区', () => {
+    const { rerender } = render(
+      <GanttBar
+        task={makeScheduled({ id: 's1', isSummary: true })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={() => undefined}
+      />,
+    );
+    expect(screen.queryByTestId('gantt-progress-handle-s1')).toBeNull();
+    rerender(
+      <GanttBar
+        task={makeScheduled({ id: 'm1', type: 'milestone', duration: 0 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        onBarPointerDown={() => undefined}
+      />,
+    );
+    expect(screen.queryByTestId('gantt-progress-handle-m1')).toBeNull();
+  });
+
+  it('progress 预览：填充宽度实时变，条位置/宽度不动，无 fill 时 0% 隐藏填充层', () => {
+    const { rerender } = render(
+      <GanttBar
+        task={makeScheduled({ progress: 40 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        dragPreview={{ taskId: 't1', mode: 'progress', deltaDays: 0, progress: 60 }}
+      />,
+    );
+    expect(screen.getByTestId('gantt-progress-t1').style.width).toBe('60%');
+    const bar = screen.getByTestId('gantt-bar-t1');
+    expect(bar.style.width).toBe('160px');
+    expect(bar.style.transform).toBe('');
+    rerender(
+      <GanttBar
+        task={makeScheduled({ progress: 40 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        dragPreview={{ taskId: 't1', mode: 'progress', deltaDays: 0, progress: 0 }}
+      />,
+    );
+    expect(screen.queryByTestId('gantt-progress-t1')).toBeNull();
+    // 其他任务的进度预览不影响本条
+    rerender(
+      <GanttBar
+        task={makeScheduled({ progress: 40 })}
+        timeline={timeline}
+        selected={false}
+        criticalVisible={false}
+        dragPreview={{ taskId: 'other', mode: 'progress', deltaDays: 0, progress: 90 }}
+      />,
+    );
+    expect(screen.getByTestId('gantt-progress-t1').style.width).toBe('40%');
+  });
+});

@@ -297,6 +297,32 @@ describe('GanttChart 拖拽移动集成（M5-2）', () => {
     expect(store.project?.tasks.find((t) => t.id === 't1')?.duration).toBe(7);
     expect(store.history.undo[0]?.label).toBe('调整工期');
   });
+
+  it('拖进度填充右缘：tooltip 显示 NN%，松手一次提交 + 撤销恢复（D-76）', async () => {
+    await seedAndLoad(STANDARD);
+    render(<GanttChart leftScrollRef={{ current: null }} today="2026-01-15" />);
+    await screen.findByTestId('gantt-bar-t1');
+    // jsdom 无布局：给条元素桩一个矩形（左缘 100、宽 160 = 01-05..01-09 5 天 × 32px）
+    const bar = screen.getByTestId('gantt-bar-t1');
+    bar.getBoundingClientRect = () => ({ left: 100, width: 160, top: 0, height: 18 }) as DOMRect;
+    const handle = screen.getByTestId('gantt-progress-handle-t1');
+    fireEvent(handle, new MouseEvent('pointerdown', { clientX: 102, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 100 + 80, bubbles: true }));
+    // 预览态：tooltip 显示 50%，填充宽度实时变，但不写库
+    expect(screen.getByTestId('gantt-drag-tooltip').textContent).toBe('50%');
+    expect(screen.getByTestId('gantt-progress-t1').style.width).toBe('50%');
+    expect(useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.progress).toBe(0);
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 100 + 80, bubbles: true }));
+    const store = useProjectStore.getState();
+    expect(store.project?.tasks.find((t) => t.id === 't1')?.progress).toBe(50);
+    expect(store.history.undo).toHaveLength(1);
+    expect(store.history.undo[0]?.label).toBe('更新进度');
+    expect(screen.queryByTestId('gantt-drag-tooltip')).toBeNull();
+    act(() => {
+      useProjectStore.getState().undo();
+    });
+    expect(useProjectStore.getState().project?.tasks.find((t) => t.id === 't1')?.progress).toBe(0);
+  });
 });
 
 describe('GanttChart 拖拽建依赖与删除（M5-3）', () => {

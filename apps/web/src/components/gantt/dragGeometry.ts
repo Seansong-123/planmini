@@ -68,3 +68,45 @@ export function barHotZone(barWidth: number, offsetX: number): BarHotZone {
   if (barWidth > 24 && fromRight <= 14) return 'link-out';
   return 'body';
 }
+
+/** 右端工期热区宽度（GanttBar RESIZE_ZONE_PX 同源：进度热区必须避让右端 0–6px） */
+export const RESIZE_ZONE_PX = 6;
+/** 进度拖拽热区半宽：填充右缘 ±5px（D-76） */
+export const PROGRESS_HANDLE_HALF_PX = 5;
+/** 100% 时热区被工期热区压缩后，向填充内侧保底的可抓宽度（px） */
+export const PROGRESS_HANDLE_MIN_INNER_PX = 4;
+
+export interface ProgressHandleZone {
+  /** 热区左缘相对条左缘的偏移（px） */
+  left: number;
+  /** 热区宽度（px） */
+  width: number;
+  /** 填充右缘（进度边）在热区内的偏移（px），供 hover 手柄线定位 */
+  edgeOffset: number;
+}
+
+/**
+ * 进度拖拽热区几何（D-76）：进度填充右缘 ±5px。
+ * 优先级规则：右端 0–6px 工期热区优先——热区右界永不超过 barWidth-6，二者不重叠；
+ * 进度 100%（填充右缘与条右缘重合）时热区退到填充内侧（右 6–10px 仍可抓）。
+ * 进度 0%（填充宽 0）时热区退化为条左端 5px（从左端拖出即 >0）。
+ * 极窄条（避让后无可抓宽度）返回 null 不渲染。
+ */
+export function progressHandleZone(barWidth: number, progress: number): ProgressHandleZone | null {
+  if (barWidth < 1) return null;
+  const edge = (barWidth * progress) / 100;
+  const right = Math.min(edge + PROGRESS_HANDLE_HALF_PX, barWidth - RESIZE_ZONE_PX);
+  const left = Math.max(
+    0,
+    Math.min(edge - PROGRESS_HANDLE_HALF_PX, right - PROGRESS_HANDLE_MIN_INNER_PX),
+  );
+  const width = right - left;
+  if (width < 1) return null;
+  return { left, width, edgeOffset: edge - left };
+}
+
+/** 拖进度换算（D-76）：进度 = round((clientX - 条左缘x) / 条宽 × 100)，钳制 0–100 */
+export function computeProgressFromX(clientX: number, barLeft: number, barWidth: number): number {
+  const percent = Math.round(((clientX - barLeft) / barWidth) * 100);
+  return Math.min(100, Math.max(0, percent));
+}

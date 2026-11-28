@@ -4,6 +4,7 @@
  * 摘要为黑色括号形条（高 8px、两端向下小三角）；里程碑 18×18 菱形；
  * 选中任务条描边 2px #1D4ED8。关键路径开关关闭时全部按普通样式渲染。
  * M5-2：拖拽预览用 CSS transform/宽度（不写库）；主体/右端热区触发拖拽回调。
+ * D-76：进度填充右缘 ±5px 进度拖拽热区（预览松手提交），右端 0–6px 工期热区优先。
  */
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ScheduledTask } from '@planmini/core';
@@ -13,6 +14,7 @@ import {
   COLOR_BAR_SELECTED,
   COLOR_FLAG_STAR,
   COLOR_MILESTONE_NORMAL,
+  COLOR_PROGRESS_HANDLE,
   COLOR_PROGRESS_OVERLAY,
   COLOR_SUMMARY,
   GANTT_BAR_HEIGHT,
@@ -20,7 +22,7 @@ import {
   GANTT_MILESTONE_SIZE,
   GANTT_SUMMARY_HEIGHT,
 } from './ganttConstants';
-import { pxPerDayOf } from './dragGeometry';
+import { pxPerDayOf, progressHandleZone } from './dragGeometry';
 import { barRect, milestoneCenterX, type GanttTimeline } from './timeline';
 import type { GanttDragPreview, DragZone } from './useGanttDrag';
 
@@ -78,13 +80,14 @@ function FlagStar({
   );
 }
 
-/** 预览位移：move → translateX；resize → 宽度增量（px） */
+/** 预览位移：move → translateX；resize → 宽度增量（px）；progress → 零位移（仅填充变宽） */
 function previewOffsets(
   task: ScheduledTask,
   timeline: GanttTimeline,
   dragPreview: GanttDragPreview | null | undefined,
 ): { moveOffset: number; widthDelta: number } {
   if (!dragPreview || dragPreview.taskId !== task.id) return { moveOffset: 0, widthDelta: 0 };
+  if (dragPreview.mode === 'progress') return { moveOffset: 0, widthDelta: 0 };
   const dx = dragPreview.deltaDays * pxPerDayOf(timeline);
   if (dragPreview.mode === 'move') return { moveOffset: dx, widthDelta: 0 };
   return { moveOffset: 0, widthDelta: dx };
@@ -93,11 +96,13 @@ function previewOffsets(
 function HotZones({
   task,
   barWidth,
+  progress,
   onBarPointerDown,
   onLinkPointerDown,
 }: {
   task: ScheduledTask;
   barWidth: number;
+  progress: number;
   onBarPointerDown: BarPointerHandler;
   onLinkPointerDown?: NonNullable<GanttBarProps['onLinkPointerDown']> | undefined;
 }) {
@@ -113,6 +118,8 @@ function HotZones({
       event.stopPropagation();
       handler(task, event);
     };
+  // 进度热区（D-76）：填充右缘 ±5px；工期热区优先 → 几何上不进入右端 0–6px
+  const progressZone = progressHandleZone(barWidth, progress);
   return (
     <>
       <div
@@ -133,6 +140,28 @@ function HotZones({
           }}
           onPointerDown={linkOut(onLinkPointerDown)}
         />
+      ) : null}
+      {progressZone ? (
+        <div
+          data-testid={`gantt-progress-handle-${task.id}`}
+          className="group absolute top-0 h-full"
+          style={{
+            left: progressZone.left,
+            width: progressZone.width,
+            cursor: 'col-resize',
+            touchAction: 'none',
+          }}
+          onPointerDown={zoneDown('progress')}
+        >
+          {/* hover 手柄线：标示填充右缘，纯装饰不截获指针 */}
+          <span
+            className="pointer-events-none absolute inset-y-0 w-0.5 opacity-0 group-hover:opacity-100"
+            style={{
+              left: progressZone.edgeOffset - 1,
+              backgroundColor: COLOR_PROGRESS_HANDLE,
+            }}
+          />
+        </div>
       ) : null}
       <div
         data-testid={`gantt-hot-resize-${task.id}`}
@@ -275,6 +304,11 @@ function TaskBar({
   const { moveOffset, widthDelta } = previewOffsets(task, timeline, dragPreview);
   const barWidth = Math.max(rect.width + widthDelta, 2);
   const labelInline = barWidth >= BAR_LABEL_INLINE_MIN_WIDTH;
+  // 进度预览（D-76）：progress 会话实时改填充宽度，不写库
+  const progressPercent =
+    dragPreview && dragPreview.taskId === task.id && dragPreview.mode === 'progress'
+      ? (dragPreview.progress ?? task.progress)
+      : task.progress;
   return (
     <>
       <div
@@ -301,12 +335,12 @@ function TaskBar({
       >
         {task.flagged ? <FlagStar taskId={task.id} left={1} top={4} /> : null}
         {labelInline ? <BarLabel taskId={task.id} name={task.name} inline left={0} /> : null}
-        {task.progress > 0 ? (
+        {progressPercent > 0 ? (
           <div
             data-testid={`gantt-progress-${task.id}`}
             className="absolute left-0 top-0 h-full"
             style={{
-              width: `${task.progress}%`,
+              width: `${progressPercent}%`,
               backgroundColor: COLOR_PROGRESS_OVERLAY,
               borderRadius: `${GANTT_BAR_RADIUS}px 0 0 ${GANTT_BAR_RADIUS}px`,
             }}
@@ -316,6 +350,7 @@ function TaskBar({
           <HotZones
             task={task}
             barWidth={rect.width}
+            progress={task.progress}
             onBarPointerDown={onBarPointerDown}
             onLinkPointerDown={onLinkPointerDown}
           />

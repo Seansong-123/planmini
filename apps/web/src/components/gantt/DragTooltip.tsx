@@ -1,6 +1,7 @@
 /**
- * 拖拽日期 tooltip（主文档 6.5 / 12.6 M5-2）。
- * 拖动过程显示目标开始（move，含顺延）或完成/工期（resize）；纯展示，不拦截指针。
+ * 拖拽日期 tooltip（主文档 6.5 / 12.6 M5-2 / D-76）。
+ * 拖动过程显示目标开始（move，含顺延）、完成/工期（resize）或进度百分比（progress）；
+ * 纯展示，不拦截指针。
  */
 import type { ScheduledTask, WorkCalendar } from '@planmini/core';
 import { addCalendarDays } from './timeline';
@@ -23,11 +24,22 @@ export function DragTooltip({ preview, timeline, calendar, rows, taskById }: Dra
   const task = taskById[preview.taskId];
   if (!task) return null;
   const pxPerDay = pxPerDayOf(timeline);
+  const rowIndex = rows.findIndex((row) => row.id === task.id);
+  if (preview.mode === 'progress') {
+    const progress = preview.progress ?? 0;
+    const rect = barRect(timeline, task.start, task.finish);
+    return (
+      <DragTooltipBubble
+        text={`${progress}%`}
+        left={rect.x + (rect.width * progress) / 100}
+        top={rowIndex * GANTT_ROW_HEIGHT - TOOLTIP_LIFT}
+      />
+    );
+  }
   const baseX =
     task.type === 'milestone'
       ? milestoneCenterX(timeline, task.start) - GANTT_MILESTONE_HALF
       : barRect(timeline, task.start, task.finish).x;
-  const rowIndex = rows.findIndex((row) => row.id === task.id);
   let text: string;
   if (preview.mode === 'move') {
     text = `开始 ${resolveMovedStart(task.start, preview.deltaDays, calendar)}`;
@@ -39,14 +51,20 @@ export function DragTooltip({ preview, timeline, calendar, rows, taskById }: Dra
         : `完成 ${addCalendarDays(task.finish, preview.deltaDays)} · 工期 ${duration} 天`;
   }
   return (
+    <DragTooltipBubble
+      text={text}
+      left={baseX + preview.deltaDays * pxPerDay}
+      top={rowIndex * GANTT_ROW_HEIGHT - TOOLTIP_LIFT}
+    />
+  );
+}
+
+function DragTooltipBubble({ text, left, top }: { text: string; left: number; top: number }) {
+  return (
     <div
       data-testid="gantt-drag-tooltip"
       className="pointer-events-none absolute z-20 whitespace-nowrap rounded bg-slate-800 px-2 py-0.5 text-[11px] leading-4 text-white"
-      style={{
-        left: baseX + preview.deltaDays * pxPerDay,
-        top: rowIndex * GANTT_ROW_HEIGHT - TOOLTIP_LIFT,
-        transform: 'translateX(-50%)',
-      }}
+      style={{ left, top, transform: 'translateX(-50%)' }}
     >
       {text}
     </div>
