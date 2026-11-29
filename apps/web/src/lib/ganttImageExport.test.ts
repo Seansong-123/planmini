@@ -95,7 +95,13 @@ describe('buildGanttImageFileName', () => {
 describe('exportGanttImage（下载触发与降级）', () => {
   it('svg：直接以 image/svg+xml 触发下载，不走 canvas', async () => {
     const sample = makeSample();
-    const result = await exportGanttImage(sample, schedule(sample), 'svg', { zoom: 'day' });
+    const result = await exportGanttImage(
+      sample,
+      schedule(sample),
+      'svg',
+      { zoom: 'day' },
+      new Date('2026-11-28T10:00:00'),
+    );
     expect(result.fileName).toBe('官网改版项目_甘特图_20261128.svg');
     expect(result.downscaled).toBe(false);
     expect(downloadBlob).toHaveBeenCalledTimes(1);
