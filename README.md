@@ -1,5 +1,7 @@
 # PlanMini
 
+[English](README.en.md) | [简体中文](README.md)
+
 MS Project 核心功能最小化复刻：**WBS 计划 + 甘特图 + CPM 自动排期 + Excel 导出**。
 纯前端本地应用——数据只存浏览器 IndexedDB，无后端、无登录、无云同步；支持导入
 MS Project XML / Excel 接管在 MS Project 里做了一半的计划，导出兼容飞书表格。
