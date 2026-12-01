@@ -4,6 +4,8 @@
  */
 export type {
   ConstraintType,
+  CustomColumn,
+  CustomColumnType,
   Dependency,
   DependencyType,
   GanttViewModel,
@@ -36,4 +38,5 @@ export {
 export { schedule } from './schedule';
 export { buildTree, computeWbsCodes, flattenPreOrder, getDescendantIds } from './tree';
 export { validateProject } from './validation';
+export { MAX_CUSTOM_COLUMNS } from './validation';
 export const CORE_VERSION = '0.1.0';

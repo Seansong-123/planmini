@@ -4,6 +4,7 @@
  * 红线：数据区不合并单元格、不用条件格式/图片/批注/透视表/宏/公式；
  * AutoFilter 用普通 Range（不创建 ListObject / Excel Table 对象）。
  */
+import type { CustomColumn, CustomColumnType } from '@planmini/core';
 import type { Cell, Row, Worksheet } from 'exceljs';
 
 /** 表头深蓝 #1F4E79（ExcelJS 需要 ARGB 前缀 FF） */
@@ -22,6 +23,13 @@ export const DATA_ROW_HEIGHT = 20;
 
 /** 任务清单 12 列列宽（主文档 7.3：A 10、B 6、C 32、D 10、E 12、F 12、G 12、H 24、I 12、J 10、K 10、L 30） */
 export const TASK_COLUMN_WIDTHS = [10, 6, 32, 10, 12, 12, 12, 24, 12, 10, 10, 30] as const;
+
+/** 自定义列列宽（需求变更 17 / D-86）：文本 24、日期 12、数字 12（与既有列风格一致） */
+export const CUSTOM_COLUMN_WIDTHS: Record<CustomColumnType, number> = {
+  text: 24,
+  date: 12,
+  number: 12,
+};
 
 /** 日期格式 yyyy-mm-dd（真实日期单元格） */
 export const DATE_NUM_FORMAT = 'yyyy-mm-dd';
@@ -86,19 +94,30 @@ function applyCriticalCellStyle(cell: Cell): void {
 }
 
 /**
- * 任务清单表完整样式（主文档 7.3）：
+ * 任务清单表完整样式（主文档 7.3；自定义列见需求变更 17 / D-86）：
  * 表头样式、列宽、行高、边框、摘要行、关键红字、日期/进度数字格式、
  * 冻结首行（A2）、普通 Range AutoFilter。
+ * customColumns 为空时应用范围与既有 12 列完全一致（导出结果不变）。
  */
-export function applyTaskSheetStyles(worksheet: Worksheet, lastRow: number): void {
-  applyHeaderRowStyle(worksheet, TASK_COLUMN_WIDTHS.length);
-  setColumnWidths(worksheet, TASK_COLUMN_WIDTHS);
-  applyDataRowFrame(worksheet, lastRow, TASK_COLUMN_WIDTHS.length);
+export function applyTaskSheetStyles(
+  worksheet: Worksheet,
+  lastRow: number,
+  customColumns: CustomColumn[] = [],
+): void {
+  const baseColumns = TASK_COLUMN_WIDTHS.length;
+  const columnCount = baseColumns + customColumns.length;
+  const widths = [
+    ...TASK_COLUMN_WIDTHS,
+    ...customColumns.map((column) => CUSTOM_COLUMN_WIDTHS[column.type]),
+  ];
+  applyHeaderRowStyle(worksheet, columnCount);
+  setColumnWidths(worksheet, widths);
+  applyDataRowFrame(worksheet, lastRow, columnCount);
 
   for (let row = 2; row <= lastRow; row++) {
     const dataRow = worksheet.getRow(row);
     if (dataRow.getCell(4).value === '摘要') {
-      applySummaryRowStyle(dataRow, TASK_COLUMN_WIDTHS.length);
+      applySummaryRowStyle(dataRow, columnCount);
     }
     const criticalCell = dataRow.getCell(11);
     if (criticalCell.value === '是') applyCriticalCellStyle(criticalCell);
@@ -108,6 +127,12 @@ export function applyTaskSheetStyles(worksheet: Worksheet, lastRow: number): voi
       const cell = dataRow.getCell(column);
       if (cell.value instanceof Date) cell.numFmt = DATE_NUM_FORMAT;
     }
+    // 自定义日期列同样仅在真实 Date 单元格上设 yyyy-mm-dd
+    customColumns.forEach((column, index) => {
+      if (column.type !== 'date') return;
+      const cell = dataRow.getCell(baseColumns + index + 1);
+      if (cell.value instanceof Date) cell.numFmt = DATE_NUM_FORMAT;
+    });
     dataRow.getCell(10).numFmt = PROGRESS_NUM_FORMAT;
   }
 
@@ -115,7 +140,7 @@ export function applyTaskSheetStyles(worksheet: Worksheet, lastRow: number): voi
   worksheet.views = [{ state: 'frozen', ySplit: 1 }];
   worksheet.autoFilter = {
     from: { row: 1, column: 1 },
-    to: { row: Math.max(lastRow, 1), column: TASK_COLUMN_WIDTHS.length },
+    to: { row: Math.max(lastRow, 1), column: columnCount },
   };
 }
 

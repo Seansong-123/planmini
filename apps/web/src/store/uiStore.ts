@@ -3,23 +3,26 @@
  * 行内编辑目标、关键路径开关、临时提示信息、甘特缩放级别、左侧面板宽度。
  * 复制剪贴板见 clipboard.ts（模块级，不进 store）。
  */
+import type { CustomColumnType } from '@planmini/core';
 import { create } from 'zustand';
 import {
   PANEL_DEFAULT_WIDTH,
   PANEL_MAX_WIDTH,
   PANEL_MIN_WIDTH,
 } from '../components/layout/layoutConstants';
-import type { WbsColumnField } from '../components/wbs/wbsColumns';
 import {
-  clampColumnWidth,
   clampNearCriticalThreshold,
-  defaultColumnWidth,
+  clampWidthForKey,
+  defaultWidthForKey,
   NEAR_CRITICAL_DEFAULT_THRESHOLD,
 } from '../components/wbs/wbsColumns';
 import type { GanttZoom } from '../lib/ganttZoom';
 import { loadColumnWidths, saveColumnWidths } from '../lib/columnWidthStorage';
 
-/** 行内可编辑字段（与 wbsColumns 的 editable 标记配合；start/finish 为需求变更 1 / D-67 新增） */
+/**
+ * 行内可编辑字段（与 wbsColumns 的 editable 标记配合；start/finish 为需求变更 1 / D-67 新增）。
+ * 自定义列用 `custom:<列 id>`（需求变更 17 / D-86）。
+ */
 export type EditableField =
   | 'name'
   | 'type'
@@ -29,7 +32,8 @@ export type EditableField =
   | 'owner'
   | 'progress'
   | 'notes'
-  | 'predecessors';
+  | 'predecessors'
+  | `custom:${string}`;
 
 export interface EditingCell {
   taskId: string;
@@ -70,8 +74,8 @@ interface UiStoreState {
   setSelectedTaskIds(ids: string[]): void;
   /** toggle 一行加入/移出多选集（Ctrl/Cmd+点击） */
   toggleSelectedTaskId(taskId: string): void;
-  /** WBS 列宽（UI 偏好，localStorage 持久化，D-70；不进撤销历史） */
-  columnWidths: Record<WbsColumnField, number>;
+  /** WBS 列宽（UI 偏好，localStorage 持久化，D-70；键 = 内置 field 或自定义列 id，D-86） */
+  columnWidths: Record<string, number>;
   /**
    * 近关键阈值（工作日，1–20，默认 5；D-84 追加）。
    * 会话内有效的展示偏好：不进 Project 数据、不持久化到 IndexedDB、不产撤销历史。
@@ -85,9 +89,9 @@ interface UiStoreState {
   setZoomLevel(zoom: GanttZoom): void;
   setLeftPanelWidth(width: number): void;
   /** 拖拽中实时预览列宽（钳制到最小/最大）；松手时调用 saveColumnWidths 落盘 */
-  setColumnWidth(field: WbsColumnField, width: number): void;
-  /** 双击分隔线恢复该列默认宽度并落盘 */
-  resetColumnWidth(field: WbsColumnField): void;
+  setColumnWidth(key: string, width: number, type?: CustomColumnType): void;
+  /** 双击分隔线恢复该列默认宽度并落盘（自定义列按类型默认宽） */
+  resetColumnWidth(key: string, type?: CustomColumnType): void;
   /** 把当前列宽写入 localStorage（拖拽松手时调用） */
   persistColumnWidths(): void;
   /** 打开任务详情抽屉（section 可选：定位到指定分组，如 ⚙ 入口直达「依赖」区） */
@@ -138,14 +142,14 @@ export const useUiStore = create<UiStoreState>()((set) => ({
 
   setLeftPanelWidth: (width) => set({ leftPanelWidth: clampPanelWidth(width) }),
 
-  setColumnWidth: (field, width) =>
+  setColumnWidth: (key, width, type) =>
     set((state) => ({
-      columnWidths: { ...state.columnWidths, [field]: clampColumnWidth(field, width) },
+      columnWidths: { ...state.columnWidths, [key]: clampWidthForKey(key, width, type) },
     })),
 
-  resetColumnWidth: (field) => {
+  resetColumnWidth: (key, type) => {
     set((state) => ({
-      columnWidths: { ...state.columnWidths, [field]: defaultColumnWidth(field) },
+      columnWidths: { ...state.columnWidths, [key]: defaultWidthForKey(key, type) },
     }));
     saveColumnWidths(useUiStore.getState().columnWidths);
   },

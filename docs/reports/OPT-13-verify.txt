@@ -1,0 +1,42 @@
+D-86 WBS 自定义列（需求变更 17）验收报告
+日期：2026-12-01
+版本：1.12.0（CHANGELOG 顶部版本，release:ext minor 生成）
+
+一、门禁结果
+1) pnpm verify
+   EXIT=0
+   - lint（eslint + prettier --check）：通过
+   - typecheck（core / exporter / importer / web / scripts）：通过
+   - test：core / exporter(32) / importer(34) / web(597, 51 文件) 全通过
+   - build：core/exporter/importer tsc --noEmit 通过；web tsc + vite build + PWA 通过
+   注：本机负载 load average 36.23（高）；core perf(<200ms) 与 ExcelJS(5s) 在该次运行中均通过，
+       未删改任何断言。
+
+2) pnpm verify:excel
+   EXIT=0
+   - 读回断言 63 项全通过（原 40 项逐条未改；新增自定义列断言组 23 项）
+   - 模式：standard / summary-variant / flagged-variant / dateAsText /
+           custom-columns / custom-columns-dateAsText
+
+3) pnpm e2e
+   EXIT=0
+   - 7 passed / 2 skipped（webkit、firefox 的主流程按配置跳过；三浏览器冒烟与 axe 全过）
+
+4) pnpm release:ext --type=minor --note="D-86 WBS 自定义列（文本/日期/数字，Excel 导出携带）"
+   EXIT=0
+   - CHANGELOG 顶部插入 [1.12.0] - 2026-12-01（### Added）
+   - build-extension：manifest.version=1.12.0，14 个文件产物断言通过
+   - verify:extension：7 项 PASS（版本一致 / background service worker / 无 popup /
+     页面渲染 / 新建+加任务路由 / 刷新持久 / 列表可见）
+   - dist-extension.zip 重打包完成
+
+二、新增测试
+- core validateProject 自定义列：8 例（合法、超 20、重名、空名、非法 type、id 重复/空、未定义键、删列遗留键）
+- web WbsCustomColumns.test.tsx：16 例（加列 4、改名删除 5、单元格编辑 6、列宽 1、JSON 1）
+- exporter verify-excel 自定义列断言组：23 项（standard 12 + dateAsText 11）
+
+三、约束确认
+- core schedule/calendar 零改动（git diff 未触及）
+- 无自定义列时 Excel 任务清单与既有导出一致（原 40 项读回断言未改，全部通过）
+- Excel 导入不识别自定义列（未改 importer）
+- 不碰 .local/ 与构建配置

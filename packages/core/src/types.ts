@@ -11,6 +11,19 @@ export type TaskType = 'task' | 'milestone';
 export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
 export type ConstraintType = 'ASAP' | 'SNET' | 'MSO' | 'FNET';
 
+/** 自定义列值类型（需求变更 17 / D-86）：文本 / 日期（YYYY-MM-DD）/ 数字 */
+export type CustomColumnType = 'text' | 'date' | 'number';
+
+/**
+ * 项目级自定义列定义（需求变更 17 / D-86）。
+ * 列值存于 Task.customFields（键 = 本 id），不参与 CPM 计算。
+ */
+export interface CustomColumn {
+  id: string;
+  label: string;
+  type: CustomColumnType;
+}
+
 export interface TaskConstraint {
   type: ConstraintType;
   /** SNET / MSO / FNET 必填；ASAP 时忽略 */
@@ -40,6 +53,12 @@ export interface Task {
    * 仅用于 WBS 关键列星标、甘特条星标与 Excel「关键路径」列的「是(手动)」输出。
    */
   flagged?: boolean;
+  /**
+   * 自定义列值（需求变更 17 / D-86）：键 = Project.customColumns[].id。
+   * 值统一存字符串：date 存 YYYY-MM-DD、number 存数字的字符串形式、text 原样；
+   * 未填 = 键不存在或空串。不参与 CPM 计算。
+   */
+  customFields?: Record<string, string>;
 }
 
 export interface Dependency {
@@ -69,6 +88,11 @@ export interface Project {
   calendar: WorkCalendar;
   tasks: Task[];
   dependencies: Dependency[];
+  /**
+   * 项目级自定义列（需求变更 17 / D-86）：可选，上限 20 列。
+   * 列定义只影响录入与导出展示，不参与 CPM 计算。
+   */
+  customColumns?: CustomColumn[];
   createdAt: string; // ISO datetime
   updatedAt: string; // ISO datetime
 }

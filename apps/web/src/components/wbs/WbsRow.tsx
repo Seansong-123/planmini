@@ -4,15 +4,17 @@
  * 叶子行双击进入编辑（名称/类型/工期/负责人/进度/备注/前置任务）；
  * 关键列「是/否」恒为调度结果、红点随「关键路径」开关显隐；
  * 总浮时列只读展示（叶子/里程碑=自身值，摘要=后代最小浮时，D-84）；选中高亮 bg-blue-50。
+ * 自定义列（D-86）追加在「备注」之后，摘要行也可编辑（不参与计算，纯记录）。
  */
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import { Fragment } from 'react';
 import { getDescendantIds } from '@planmini/core';
-import type { Dependency, ScheduledTask } from '@planmini/core';
+import type { CustomColumn, Dependency, ScheduledTask } from '@planmini/core';
 import { formatPredecessorText } from '../../lib/predecessorText';
 import type { DropPosition } from '../../lib/taskTreeOps';
 import type { EditableField, EditingCell, TaskDetailSection } from '../../store/uiStore';
 import { useUiStore } from '../../store/uiStore';
+import { CustomCellEditor } from './CustomCellEditor';
 import { PredecessorCellEditor } from './PredecessorCellEditor';
 import { WbsCellEditor } from './WbsCellEditor';
 import {
@@ -23,8 +25,8 @@ import {
   type WbsColumnField,
 } from './wbsColumns';
 
-/** 当前生效列宽（UI 偏好，D-70 列宽拖拽），field → px */
-export type ColumnWidthLookup = (field: WbsColumnField) => number;
+/** 当前生效列宽（UI 偏好，D-70 列宽拖拽），键 = 内置 field 或自定义列 id → px */
+export type ColumnWidthLookup = (key: string) => number;
 
 const TYPE_LABEL = { task: '任务', milestone: '里程碑' } as const;
 /** 手动重点关注星标颜色（需求变更 2 / D-68：橙色，可点击整格切换） */
@@ -54,6 +56,8 @@ interface WbsRowProps {
   multiSelected: boolean;
   dependencies: Dependency[];
   wbsByTaskId: Map<string, string>;
+  /** 项目自定义列定义（追加在「备注」之后；D-86） */
+  customColumns: CustomColumn[];
   /** 当前生效列宽（D-70 列宽拖拽） */
   columnWidth: ColumnWidthLookup;
   /** 关键路径开关关闭时隐藏红点 */
@@ -165,6 +169,7 @@ export function WbsRow({
   multiSelected,
   dependencies,
   wbsByTaskId,
+  customColumns,
   columnWidth,
   criticalVisible,
   editingCell,
@@ -354,6 +359,39 @@ export function WbsRow({
     );
   };
 
+  // 自定义列（D-86）：摘要行也可编辑（不参与计算，纯记录）；值存字符串
+  const editingCustomId =
+    editingCell?.taskId === task.id && editingCell.field.startsWith('custom:')
+      ? editingCell.field.slice('custom:'.length)
+      : null;
+
+  const renderCustomCell = (column: CustomColumn, width: number): JSX.Element => {
+    const value = task.customFields?.[column.id] ?? '';
+    const isEditing = editingCustomId === column.id;
+    return (
+      <div
+        key={column.id}
+        data-testid={`wbs-cell-custom-${column.id}-${task.wbs}`}
+        className="relative flex h-full cursor-cell items-center overflow-hidden px-2"
+        style={{ width, flex: '0 0 auto' }}
+        title={value}
+        onDoubleClick={() => onBeginEdit({ taskId: task.id, field: `custom:${column.id}` })}
+      >
+        {isEditing ? (
+          <CustomCellEditor
+            columnId={column.id}
+            type={column.type}
+            initialValue={value}
+            commit={(raw) => onCommitEdit({ taskId: task.id, field: `custom:${column.id}` }, raw)}
+            onCancel={onEndEdit}
+          />
+        ) : (
+          <span className="block truncate">{value}</span>
+        )}
+      </div>
+    );
+  };
+
   // 选中态（需求变更 12 / D-79）：主选与多选行同为浅蓝底，主选行加强描边区分；
   // data-selected = 主选 ∪ 多选（等价标记，测试用 [data-testid][data-selected=true] 查询）
   const inSelection = selected || multiSelected;
@@ -387,6 +425,7 @@ export function WbsRow({
         }
         return renderPlainCell(col.field, width);
       })}
+      {customColumns.map((column) => renderCustomCell(column, columnWidth(column.id)))}
     </div>
   );
 }

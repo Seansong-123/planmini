@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { schedule } from '@planmini/core';
-import type { Project, Task } from '@planmini/core';
+import type { CustomColumn, Project, Task } from '@planmini/core';
 import {
   DEPENDENCY_HEADERS,
   SHEET_CALENDAR,
@@ -318,17 +318,119 @@ async function runDateAsTextMode(): Promise<void> {
   expectFeishuRedLines(wb);
 }
 
-/** 主流程：标准模式 + 摘要样式变体 + flagged 变体 + dateAsText 模式；返回 JSON 报告 */
+/**
+ * 自定义列场景（需求变更 17 / D-86）：脚本内构造三类型列变体
+ * （text / date / number，t1 有值、t2 空值），断言追加顺序、单元格类型、
+ * 日期格式、空值留空与 dateAsText 文本日期。
+ */
+const CUSTOM_COLUMNS: CustomColumn[] = [
+  { id: 'cc_text', label: '客户', type: 'text' },
+  { id: 'cc_date', label: '评审日期', type: 'date' },
+  { id: 'cc_number', label: '预算(万)', type: 'number' },
+];
+
+function buildCustomColumnVariant(base: Project): Project {
+  const tasks: Task[] = base.tasks.map((task) => {
+    if (task.id !== 't1') return { ...task };
+    return {
+      ...task,
+      customFields: {
+        cc_text: '重点客户',
+        cc_date: '2026-02-10',
+        cc_number: '12.5',
+      },
+    };
+  });
+  return { ...base, tasks, customColumns: CUSTOM_COLUMNS };
+}
+
+async function expectCustomColumns(dateAsText: boolean): Promise<void> {
+  const variant = buildCustomColumnVariant(readFixture());
+  const wb = await loadWorkbook(await exportProject(variant, { dateAsText }));
+  const ws = wb.worksheets[0]!;
+  const mode = dateAsText ? 'dateAsText' : '标准模式';
+
+  // 表头：12 列之后按定义顺序追加（label 即表头）
+  const header = readHeader(ws, TASK_HEADERS.length + CUSTOM_COLUMNS.length);
+  record(
+    `${mode} 任务清单表头 = 12 列 + 3 个自定义列（追加顺序一致）`,
+    JSON.stringify(header) ===
+      JSON.stringify([...TASK_HEADERS, ...CUSTOM_COLUMNS.map((column) => column.label)]),
+    `实际 ${header.join(' | ')}`,
+  );
+  record(
+    `${mode} 自定义列不改变任务行数`,
+    ws.rowCount === variant.tasks.length + 1,
+    `实际 rowCount ${ws.rowCount}`,
+  );
+
+  // text：原样文本
+  const textCell = ws.getRow(2).getCell(13);
+  record(
+    `${mode} text 单元格 = 重点客户`,
+    textCell.value === '重点客户',
+    `实际 ${JSON.stringify(textCell.value)}`,
+  );
+
+  // number：number 类型
+  const numberCell = ws.getRow(2).getCell(15);
+  record(
+    `${mode} number 单元格为 number 12.5`,
+    typeof numberCell.value === 'number' && numberCell.value === 12.5,
+    `实际 ${String(numberCell.value)}（${typeof numberCell.value}）`,
+  );
+
+  // date：标准模式真实 Date + yyyy-mm-dd；dateAsText 模式文本
+  const dateCell = ws.getRow(2).getCell(14);
+  if (dateAsText) {
+    record(
+      `${mode} 自定义日期单元格为 YYYY-MM-DD 文本`,
+      dateCell.value === '2026-02-10' && typeof dateCell.value === 'string',
+      `实际 ${JSON.stringify(dateCell.value)}`,
+    );
+  } else {
+    record(
+      `${mode} 自定义日期单元格 instanceof Date 且 = 2026-02-10`,
+      dateCell.value instanceof Date && formatUtcDate(dateCell.value) === '2026-02-10',
+      `实际 ${dateCell.value instanceof Date ? formatUtcDate(dateCell.value) : typeof dateCell.value}`,
+    );
+    record(
+      `${mode} 自定义日期单元格格式 = yyyy-mm-dd`,
+      dateCell.numFmt === 'yyyy-mm-dd',
+      `实际 ${String(dateCell.numFmt)}`,
+    );
+  }
+
+  // 空值：t2 未填 → 留空（不写空字符串占位）
+  const emptyCell = ws.getRow(3).getCell(13);
+  record(
+    `${mode} 空值单元格留空（null/undefined，非空字符串）`,
+    emptyCell.value === null || emptyCell.value === undefined,
+    `实际 ${JSON.stringify(emptyCell.value)}（${typeof emptyCell.value}）`,
+  );
+  expectFeishuRedLines(wb);
+}
+
+/** 主流程：标准模式 + 摘要样式变体 + flagged 变体 + dateAsText 模式 + 自定义列变体；返回 JSON 报告 */
 export async function runVerifyExcel(): Promise<VerifyExcelReport> {
   checks.length = 0;
   await runStandardMode();
   await expectSummaryStyle();
   await expectFlaggedColumn();
   await runDateAsTextMode();
+  await expectCustomColumns(false);
+  await expectCustomColumns(true);
   const failed = checks.filter((check) => !check.ok);
   return {
     ok: failed.length === 0,
     checks: [...checks],
-    modes: ['standard', 'summary-variant', 'flagged-variant', 'dateAsText'],
+    modes: [
+      'standard',
+      'summary-variant',
+      'flagged-variant',
+      'dateAsText',
+      'custom-columns',
+      'custom-columns-dateAsText',
+    ],
   };
 }

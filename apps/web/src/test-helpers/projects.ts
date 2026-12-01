@@ -2,7 +2,14 @@
  * 测试辅助：构造带任务的项目写入 Dexie，并加载进 projectStore。
  * 仅测试代码使用（对应 core/src/testing.ts 的 web 侧工厂）。
  */
-import type { Dependency, DependencyType, Task, TaskConstraint, TaskType } from '@planmini/core';
+import type {
+  CustomColumn,
+  Dependency,
+  DependencyType,
+  Task,
+  TaskConstraint,
+  TaskType,
+} from '@planmini/core';
 import { projectRepository } from '../db/projectRepository';
 import { resetProjectStoreForTests, useProjectStore } from '../store/projectStore';
 
@@ -19,6 +26,7 @@ export interface SeedTaskSpec {
   constraint?: TaskConstraint;
   collapsed?: boolean;
   flagged?: boolean;
+  customFields?: Record<string, string>;
 }
 
 export interface SeedDepSpec {
@@ -33,6 +41,7 @@ export interface SeedProjectSpec {
   startDate?: string;
   tasks: SeedTaskSpec[];
   deps?: SeedDepSpec[];
+  customColumns?: CustomColumn[];
 }
 
 function buildTask(spec: SeedTaskSpec, index: number): Task {
@@ -49,6 +58,7 @@ function buildTask(spec: SeedTaskSpec, index: number): Task {
     notes: spec.notes ?? '',
     ...(spec.collapsed !== undefined ? { collapsed: spec.collapsed } : {}),
     ...(spec.flagged !== undefined ? { flagged: spec.flagged } : {}),
+    ...(spec.customFields !== undefined ? { customFields: spec.customFields } : {}),
   };
 }
 
@@ -71,7 +81,12 @@ export async function seedProject(spec: SeedProjectSpec): Promise<string> {
   });
   const tasks = spec.tasks.map(buildTask);
   const dependencies = buildDependencies(spec.deps ?? []);
-  const full = { ...created, tasks, dependencies };
+  const full = {
+    ...created,
+    tasks,
+    dependencies,
+    ...(spec.customColumns !== undefined ? { customColumns: spec.customColumns } : {}),
+  };
   await projectRepository.update(full);
   return created.id;
 }

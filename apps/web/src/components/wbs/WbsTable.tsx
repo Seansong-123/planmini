@@ -1,28 +1,38 @@
 /**
  * WBS 树表（主文档 2.3 / 12.4 M3-1/M3-3）。
- * 12 列（主文档 11 列 + D-84 总浮时）、行高 32px、表头吸顶、@tanstack/react-virtual 虚拟滚动、拖拽排序（插入线）。
+ * 12 列（主文档 11 列 + D-84 总浮时）+ 项目自定义列（D-86，追加在备注之后）、
+ * 行高 32px、表头吸顶、@tanstack/react-virtual 虚拟滚动、拖拽排序（插入线）。
  * 列宽可拖拽调整（需求变更 4 / D-70）：列头右缘分隔线拖拽 + 双击恢复默认，
- * localStorage 持久化（UI 偏好，不进撤销历史）。
+ * localStorage 持久化（UI 偏好，不进撤销历史）。自定义列列宽按列 id 存储。
+ * 自定义列列头：双击改名（内联校验）、hover ✕ 删除（二次确认，删列同时清值）。
  * M4：外层可传入 scrollRef，供左右面板滚动同步（GanttChart）使用。
  */
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
-import type { Dependency } from '@planmini/core';
+import type { CustomColumn, CustomColumnType, Dependency } from '@planmini/core';
 import { computeDropPosition, type DropPosition } from '../../lib/taskTreeOps';
 import { computeVisibleRows, filterVisibleIds } from '../../lib/wbsRows';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
+import { useCustomColumns } from '../../hooks/useCustomColumns';
 import { useWbsEditing } from '../../hooks/useWbsEditing';
 import { useWbsStructure } from '../../hooks/useWbsStructure';
 import { WbsRow } from './WbsRow';
-import { WBS_COLUMNS, WBS_HEADER_HEIGHT, WBS_ROW_HEIGHT, WBS_TABLE_MIN_WIDTH } from './wbsColumns';
+import {
+  defaultWidthForKey,
+  WBS_COLUMNS,
+  WBS_HEADER_HEIGHT,
+  WBS_ROW_HEIGHT,
+  WBS_TABLE_MIN_WIDTH,
+} from './wbsColumns';
 
 /** jsdom 等无 ResizeObserver 环境下的可视窗口回退值；浏览器中由实测接管 */
 const INITIAL_VIEWPORT = { width: WBS_TABLE_MIN_WIDTH, height: 512 };
 const OVERSCAN = 8;
 const EXPAND_DELAY_MS = 400;
 const EMPTY_DEPENDENCIES: Dependency[] = [];
+const EMPTY_CUSTOM: CustomColumn[] = [];
 
 interface DropTarget {
   taskId: string;
@@ -30,7 +40,10 @@ interface DropTarget {
 }
 
 interface ColumnResizeState {
-  field: (typeof WBS_COLUMNS)[number]['field'];
+  /** 内置列 field 或自定义列 id */
+  key: string;
+  /** 自定义列类型（决定钳制下限与默认宽；内置列为 undefined） */
+  type: CustomColumnType | undefined;
   startX: number;
   startWidth: number;
 }
@@ -64,7 +77,9 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const setColumnWidth = useUiStore((state) => state.setColumnWidth);
   const resetColumnWidth = useUiStore((state) => state.resetColumnWidth);
   const persistColumnWidths = useUiStore((state) => state.persistColumnWidths);
+  const customColumns = useProjectStore((state) => state.project?.customColumns) ?? EMPTY_CUSTOM;
   const { commit } = useWbsEditing();
+  const { renameColumn, removeColumn } = useCustomColumns();
   const structure = useWbsStructure();
   const fallbackRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = outerScrollRef ?? fallbackRef;
@@ -73,6 +88,12 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [columnResize, setColumnResize] = useState<ColumnResizeState | null>(null);
+  /** 自定义列改名（双击列头）：id + 草稿 + 内联错误 */
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  /** 自定义列删除二次确认 */
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const rows = useMemo(() => (schedule ? computeVisibleRows(schedule.tasks) : []), [schedule]);
   /** 多选集（D-79）：store 里的集合按可见行过滤（折叠摘要的后代不参与高亮与批量操作） */
@@ -86,27 +107,34 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
     for (const task of schedule?.tasks ?? []) map.set(task.id, task.wbs);
     return map;
   }, [schedule]);
-
-  /** 当前生效列宽查找（D-70） */
-  const columnWidth = useCallback(
-    (field: ColumnResizeState['field']): number => columnWidths[field],
-    [columnWidths],
+  const customColumnById = useMemo(
+    () => new Map(customColumns.map((column) => [column.id, column])),
+    [customColumns],
   );
-  /** 实际表宽 = 当前各列宽之和（拖拽中随预览变化，超出面板出现横向滚动） */
+
+  /** 当前生效列宽查找（D-70；自定义列无存储值时按类型默认宽，D-86） */
+  const columnWidth = useCallback(
+    (key: string): number =>
+      columnWidths[key] ?? defaultWidthForKey(key, customColumnById.get(key)?.type),
+    [columnWidths, customColumnById],
+  );
+  /** 实际表宽 = 当前各列宽之和（含自定义列；拖拽中随预览变化，超出面板出现横向滚动） */
   const tableWidth = useMemo(
-    () => WBS_COLUMNS.reduce((sum, col) => sum + columnWidths[col.field], 0),
-    [columnWidths],
+    () =>
+      WBS_COLUMNS.reduce((sum, col) => sum + columnWidth(col.field), 0) +
+      customColumns.reduce((sum, column) => sum + columnWidth(column.id), 0),
+    [columnWidth, customColumns],
   );
 
   // 列宽拖拽（D-70）：mousemove 实时预览（store 内钳制），mouseup 落盘；
   // 拖拽期间 user-select:none 防止选中文字，与行内编辑互不影响（热区只在列头边缘）
   useEffect(() => {
     if (!columnResize) return;
-    const { field, startX, startWidth } = columnResize;
+    const { key, type, startX, startWidth } = columnResize;
     const previousUserSelect = document.body.style.userSelect;
     document.body.style.userSelect = 'none';
     const onMove = (event: MouseEvent): void => {
-      setColumnWidth(field, startWidth + (event.clientX - startX));
+      setColumnWidth(key, startWidth + (event.clientX - startX), type);
     };
     const onUp = (): void => {
       document.body.style.userSelect = previousUserSelect;
@@ -123,12 +151,36 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
   }, [columnResize, persistColumnWidths, setColumnWidth]);
 
   const beginColumnResize = useCallback(
-    (field: ColumnResizeState['field'], event: ReactMouseEvent<HTMLDivElement>): void => {
+    (
+      key: string,
+      type: CustomColumnType | undefined,
+      event: ReactMouseEvent<HTMLDivElement>,
+    ): void => {
       event.preventDefault();
       event.stopPropagation();
-      setColumnResize({ field, startX: event.clientX, startWidth: columnWidths[field] });
+      setColumnResize({ key, type, startX: event.clientX, startWidth: columnWidth(key) });
     },
-    [columnWidths],
+    [columnWidth],
+  );
+
+  const startRename = useCallback((column: CustomColumn): void => {
+    setRenamingId(column.id);
+    setRenameDraft(column.label);
+    setRenameError(null);
+    setDeletingId(null);
+  }, []);
+
+  const finishRename = useCallback(
+    (id: string): void => {
+      const error = renameColumn(id, renameDraft);
+      if (error !== null) {
+        setRenameError(error);
+        return;
+      }
+      setRenamingId(null);
+      setRenameError(null);
+    },
+    [renameColumn, renameDraft],
   );
 
   /**
@@ -257,10 +309,122 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                 <div
                   data-testid={`column-resizer-${col.field}`}
                   className="absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize hover:bg-blue-200"
-                  onMouseDown={(event) => beginColumnResize(col.field, event)}
+                  onMouseDown={(event) => beginColumnResize(col.field, undefined, event)}
                   onDoubleClick={(event) => {
                     event.stopPropagation();
                     resetColumnWidth(col.field);
+                  }}
+                />
+              </div>
+            ))}
+            {/* 自定义列列头（D-86）：双击改名、hover ✕ 删除（二次确认）、列宽拖拽复用既有机制 */}
+            {customColumns.map((column) => (
+              <div
+                key={column.id}
+                data-testid="wbs-header-cell"
+                data-column-id={column.id}
+                className="group relative overflow-hidden px-2"
+                style={{ width: columnWidth(column.id), flex: '0 0 auto' }}
+                title={column.label}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  startRename(column);
+                }}
+              >
+                {renamingId === column.id ? (
+                  <div className="flex h-full flex-col justify-center">
+                    <input
+                      data-testid={`column-rename-input-${column.id}`}
+                      className={`h-5 w-full rounded border px-1 text-xs leading-none outline-none ${
+                        renameError ? 'border-red-500 bg-red-50' : 'border-blue-400'
+                      }`}
+                      value={renameDraft}
+                      aria-invalid={renameError !== null}
+                      autoFocus
+                      onChange={(event) => {
+                        setRenameDraft(event.target.value);
+                        if (renameError !== null) setRenameError(null);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          finishRename(column.id);
+                        } else if (event.key === 'Escape') {
+                          event.preventDefault();
+                          setRenamingId(null);
+                          setRenameError(null);
+                        }
+                      }}
+                      onBlur={() => {
+                        setRenamingId(null);
+                        setRenameError(null);
+                      }}
+                    />
+                    {renameError ? (
+                      <span
+                        data-testid="column-rename-error"
+                        className="mt-0.5 truncate text-[10px] text-red-600"
+                        title={renameError}
+                      >
+                        {renameError}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : (
+                  <span className="block truncate pr-4">{column.label}</span>
+                )}
+                {renamingId !== column.id && deletingId !== column.id ? (
+                  <button
+                    type="button"
+                    data-testid={`column-delete-${column.id}`}
+                    title="删除列（同时清除所有任务该列的值）"
+                    aria-label={`删除列 ${column.label}`}
+                    className="absolute top-0 right-2 z-10 flex h-4 w-4 items-center justify-center rounded text-[10px] text-slate-400 opacity-0 hover:bg-red-100 hover:text-red-600 group-hover:opacity-100"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setDeletingId(column.id);
+                    }}
+                  >
+                    ✕
+                  </button>
+                ) : null}
+                {deletingId === column.id ? (
+                  <div className="absolute inset-0 z-20 flex items-center gap-1 bg-slate-100 px-1">
+                    <span className="truncate text-[10px]" title={`删除「${column.label}」？`}>
+                      删除?
+                    </span>
+                    <button
+                      type="button"
+                      data-testid={`column-delete-confirm-${column.id}`}
+                      className="rounded bg-red-600 px-1 text-[10px] text-white hover:bg-red-700"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        removeColumn(column.id);
+                        setDeletingId(null);
+                      }}
+                    >
+                      删
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`column-delete-cancel-${column.id}`}
+                      className="rounded border border-slate-300 px-1 text-[10px] text-slate-600"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setDeletingId(null);
+                      }}
+                    >
+                      取消
+                    </button>
+                  </div>
+                ) : null}
+                <div
+                  data-testid={`column-resizer-${column.id}`}
+                  className="absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize hover:bg-blue-200"
+                  onMouseDown={(event) => beginColumnResize(column.id, column.type, event)}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    resetColumnWidth(column.id, column.type);
                   }}
                 />
               </div>
@@ -281,6 +445,7 @@ export function WbsTable({ outerScrollRef }: WbsTableProps) {
                   multiSelected={multiSelectedSet.has(task.id)}
                   dependencies={dependencies}
                   wbsByTaskId={wbsByTaskId}
+                  customColumns={customColumns}
                   columnWidth={columnWidth}
                   criticalVisible={showCritical}
                   editingCell={editingCell}

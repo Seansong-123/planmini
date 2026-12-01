@@ -1,12 +1,19 @@
 /**
- * Excel 导出（主文档 7.1/7.2）。
+ * Excel 导出（主文档 7.1/7.2 + 需求变更 17 / D-86）。
  *
- * 四张工作表：任务清单（12 列）/ 依赖关系（6 列）/ 项目日历 / 导出说明；
+ * 四张工作表：任务清单（12 列 + 项目自定义列）/ 依赖关系（6 列）/ 项目日历 / 导出说明；
  * 可选甘特图数据（includeGanttMatrix）。飞书兼容红线见 excelStyles.ts。
  * 日期单元格用真实 Date（本地中午构造，parseDateOnly）；dateAsText 模式输出
  * YYYY-MM-DD 文本。全部静态值：无公式、无合并、无宏、无外部链接。
+ * 无自定义列时任务清单与既有 12 列导出逐字节同构（样式应用范围也不变）。
  */
-import type { Project, ScheduleResult, ScheduledTask, WorkCalendar } from '@planmini/core';
+import type {
+  CustomColumn,
+  Project,
+  ScheduleResult,
+  ScheduledTask,
+  WorkCalendar,
+} from '@planmini/core';
 import { formatDateOnly, parseDateOnly } from '@planmini/core';
 import type { Worksheet } from 'exceljs';
 import { applyDependencySheetStyles, applyTaskSheetStyles } from './excelStyles';
@@ -39,6 +46,32 @@ export const TASK_HEADERS = [
   '关键路径',
   '备注',
 ] as const;
+
+/**
+ * 自定义列单元格值（需求变更 17 / D-86）：
+ * date → 标准模式真实 Date、dateAsText 模式 YYYY-MM-DD 文本；
+ * number → number；text → 文本；空值 → null（留空，不写空字符串占位）。
+ */
+function customCellValue(
+  column: CustomColumn,
+  raw: string | undefined,
+  dateAsText: boolean,
+): string | number | Date | null {
+  if (raw === undefined || raw === '') return null;
+  if (column.type === 'date') {
+    if (dateAsText) return raw;
+    try {
+      return parseDateOnly(raw);
+    } catch {
+      return raw; // 脏数据防御：非法日期按文本输出，不中断导出
+    }
+  }
+  if (column.type === 'number') {
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : raw;
+  }
+  return raw;
+}
 
 /** 依赖关系 6 列表头 */
 export const DEPENDENCY_HEADERS = [
@@ -88,9 +121,16 @@ export async function exportProjectToExcel(
     throw new Error('项目排期未通过校验，无法导出 Excel');
   }
   const { dateAsText = false, includeGanttMatrix = false } = options ?? {};
+  const customColumns = project.customColumns ?? [];
   const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
-  buildTaskSheet(workbook.addWorksheet(SHEET_TASKS), schedule, project.dependencies, dateAsText);
+  buildTaskSheet(
+    workbook.addWorksheet(SHEET_TASKS),
+    schedule,
+    project.dependencies,
+    customColumns,
+    dateAsText,
+  );
   buildDependencySheet(workbook.addWorksheet(SHEET_DEPENDENCIES), schedule, project.dependencies);
   buildCalendarSheet(workbook.addWorksheet(SHEET_CALENDAR), project, dateAsText);
   buildNotesSheet(workbook.addWorksheet(SHEET_NOTES));
@@ -141,7 +181,8 @@ function taskRow(
   task: ScheduledTask,
   predecessorTexts: Map<string, string>,
   dateAsText: boolean,
-): (string | number | Date)[] {
+  customColumns: CustomColumn[],
+): (string | number | Date | null)[] {
   return [
     task.wbs,
     task.level + 1,
@@ -155,23 +196,27 @@ function taskRow(
     task.progress,
     criticalColumnValue(task),
     task.notes,
+    ...customColumns.map((column) =>
+      customCellValue(column, task.customFields?.[column.id], dateAsText),
+    ),
   ];
 }
 
-/** Sheet 1：任务清单（12 列，行数 = 任务数 + 表头；先序，含摘要） */
+/** Sheet 1：任务清单（12 列 + 全部自定义列，行数 = 任务数 + 表头；先序，含摘要） */
 function buildTaskSheet(
   worksheet: Worksheet,
   schedule: ScheduleResult,
   dependencies: Project['dependencies'],
+  customColumns: CustomColumn[],
   dateAsText: boolean,
 ): void {
-  worksheet.addRow(TASK_HEADERS);
+  worksheet.addRow([...TASK_HEADERS, ...customColumns.map((column) => column.label)]);
   const wbsById = new Map(schedule.tasks.map((task) => [task.id, task.wbs]));
   const predecessorTexts = formatPredecessorTexts(dependencies, wbsById);
   for (const task of schedule.tasks) {
-    worksheet.addRow(taskRow(task, predecessorTexts, dateAsText));
+    worksheet.addRow(taskRow(task, predecessorTexts, dateAsText, customColumns));
   }
-  applyTaskSheetStyles(worksheet, schedule.tasks.length + 1);
+  applyTaskSheetStyles(worksheet, schedule.tasks.length + 1, customColumns);
 }
 
 /** Sheet 2：依赖关系（6 列，行数 = 依赖数） */

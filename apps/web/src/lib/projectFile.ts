@@ -10,7 +10,14 @@
  *    拒绝——与 core validateProject 同口径，统一走 dependencyOps；
  * 5. 导入为新项目，不覆盖现有项目。
  */
-import type { Dependency, ISODate, Project, Task } from '@planmini/core';
+import type {
+  CustomColumn,
+  CustomColumnType,
+  Dependency,
+  ISODate,
+  Project,
+  Task,
+} from '@planmini/core';
 import { validateDependencyGraph } from './dependencyOps';
 import { newId } from './id';
 
@@ -107,6 +114,7 @@ function checkTask(value: unknown): Task {
   }
   const constraintType = constraint['type'] as Task['constraint']['type'];
   const constraintDate = constraint['date'];
+  const customFields = checkCustomFields(value['customFields']);
   return {
     id: assertString(value['id'], 'task.id'),
     parentId: value['parentId'] === null ? null : assertString(value['parentId'], 'task.parentId'),
@@ -123,7 +131,41 @@ function checkTask(value: unknown): Task {
     notes: assertString(value['notes'] ?? '', 'task.notes'),
     // flagged 为可选字段（D-68）：存在才透传，旧 JSON 无该字段视为 false
     ...(value['flagged'] === true ? { flagged: true } : {}),
+    // customFields 为可选字段（D-86）：存在才透传（键 = 自定义列 id，值统一字符串）
+    ...(customFields !== undefined ? { customFields } : {}),
   };
+}
+
+/** 自定义列值映射（D-86）：对象且值均为字符串；缺省字段返回 undefined */
+function checkCustomFields(value: unknown): Record<string, string> | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) fail('BAD_STRUCTURE', 'task.customFields 必须为对象');
+  const fields: Record<string, string> = {};
+  for (const [key, fieldValue] of Object.entries(value)) {
+    if (typeof fieldValue !== 'string') {
+      fail('BAD_STRUCTURE', `task.customFields.${key} 必须为字符串`);
+    }
+    fields[key] = fieldValue;
+  }
+  return fields;
+}
+
+/** 自定义列定义（D-86）：数组，元素含 id/label/type；缺省返回 undefined */
+function checkCustomColumns(value: unknown): CustomColumn[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) fail('BAD_STRUCTURE', 'customColumns 必须为数组');
+  return value.map((item, index) => {
+    if (!isRecord(item)) fail('BAD_STRUCTURE', `customColumns[${index}] 必须为对象`);
+    const type = assertString(item['type'], `customColumns[${index}].type`);
+    if (type !== 'text' && type !== 'date' && type !== 'number') {
+      fail('BAD_STRUCTURE', `customColumns[${index}].type 非法：${type}`);
+    }
+    return {
+      id: assertString(item['id'], `customColumns[${index}].id`),
+      label: assertString(item['label'], `customColumns[${index}].label`),
+      type: type as CustomColumnType,
+    };
+  });
 }
 
 function checkDependency(value: unknown): Dependency {
@@ -146,6 +188,7 @@ function checkProjectShape(value: unknown): Project {
   if (value['schemaVersion'] !== 1) fail('BAD_SCHEMA_VERSION', 'project.schemaVersion 必须为 1');
   if (!Array.isArray(value['tasks'])) fail('BAD_STRUCTURE', '缺少 tasks 数组');
   if (!Array.isArray(value['dependencies'])) fail('BAD_STRUCTURE', '缺少 dependencies 数组');
+  const customColumns = checkCustomColumns(value['customColumns']);
   return {
     schemaVersion: 1,
     id: assertString(value['id'], 'project.id'),
@@ -154,6 +197,8 @@ function checkProjectShape(value: unknown): Project {
     calendar: checkCalendar(value['calendar']),
     tasks: (value['tasks'] as unknown[]).map(checkTask),
     dependencies: (value['dependencies'] as unknown[]).map(checkDependency),
+    // customColumns 为可选字段（D-86）：存在才透传，旧 JSON 无该字段保持 undefined
+    ...(customColumns !== undefined ? { customColumns } : {}),
     createdAt: assertString(value['createdAt'] ?? '', 'project.createdAt'),
     updatedAt: assertString(value['updatedAt'] ?? '', 'project.updatedAt'),
   };

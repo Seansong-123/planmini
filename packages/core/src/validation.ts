@@ -155,6 +155,73 @@ function checkDependencies(
   }
 }
 
+/** 自定义列上限（需求变更 17 / D-86） */
+export const MAX_CUSTOM_COLUMNS = 20;
+const CUSTOM_COLUMN_TYPES: ReadonlySet<string> = new Set(['text', 'date', 'number']);
+
+/**
+ * 自定义列定义校验（需求变更 17 / D-86）：
+ * 数量 ≤20、label 非空且去重、id 唯一非空、type 合法；
+ * 任务的 customFields 键必须属于已定义列（未定义键报错）。
+ * 自定义列不参与 CPM，仅做数据完整性校验。
+ */
+function checkCustomColumns(project: Project, errors: ValidationIssue[]): void {
+  const columns = project.customColumns ?? [];
+  if (columns.length > MAX_CUSTOM_COLUMNS) {
+    errors.push(
+      issue(
+        'TOO_MANY_CUSTOM_COLUMNS',
+        `自定义列最多 ${MAX_CUSTOM_COLUMNS} 列，当前 ${columns.length} 列`,
+        [],
+      ),
+    );
+  }
+  const seenLabels = new Set<string>();
+  const seenIds = new Set<string>();
+  for (const column of columns) {
+    const label = typeof column.label === 'string' ? column.label.trim() : '';
+    if (label === '') {
+      errors.push(issue('CUSTOM_COLUMN_EMPTY_LABEL', `自定义列 ${column.id} 的列名不能为空`, []));
+    } else if (seenLabels.has(label)) {
+      errors.push(issue('CUSTOM_COLUMN_DUPLICATE_LABEL', `自定义列名「${label}」重复`, []));
+    } else {
+      seenLabels.add(label);
+    }
+    if (typeof column.id !== 'string' || column.id.trim() === '') {
+      errors.push(
+        issue('CUSTOM_COLUMN_EMPTY_ID', `自定义列「${label || '未命名'}」的 id 不能为空`, []),
+      );
+    } else if (seenIds.has(column.id)) {
+      errors.push(issue('DUPLICATE_CUSTOM_COLUMN_ID', `自定义列 id 重复：${column.id}`, []));
+    } else {
+      seenIds.add(column.id);
+    }
+    if (!CUSTOM_COLUMN_TYPES.has(column.type)) {
+      errors.push(
+        issue(
+          'CUSTOM_COLUMN_INVALID_TYPE',
+          `自定义列「${label || column.id}」的类型非法：${String(column.type)}`,
+          [],
+        ),
+      );
+    }
+  }
+
+  for (const task of project.tasks) {
+    const fields = task.customFields;
+    if (!fields) continue;
+    for (const key of Object.keys(fields)) {
+      if (!seenIds.has(key)) {
+        errors.push(
+          issue('UNDEFINED_CUSTOM_FIELD', `任务 ${task.id} 使用了未定义的自定义列「${key}」`, [
+            task.id,
+          ]),
+        );
+      }
+    }
+  }
+}
+
 export function validateProject(project: Project): ValidationResult {
   const errors: ValidationIssue[] = [];
   const warnings: ScheduleWarning[] = [];
@@ -164,6 +231,7 @@ export function validateProject(project: Project): ValidationResult {
   const summaryIds = collectSummaryIds(project.tasks, byId, errors);
   checkTaskFields(project.tasks, errors);
   checkDependencies(project.dependencies, byId, summaryIds, errors);
+  checkCustomColumns(project, errors);
 
   return { ok: errors.length === 0, errors, warnings };
 }

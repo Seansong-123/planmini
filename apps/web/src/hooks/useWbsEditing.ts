@@ -134,12 +134,59 @@ function commitFinish(cell: EditingCell, raw: string): string | null {
   return null;
 }
 
+/** 自定义列编辑字段前缀（EditingCell.field = `custom:<列 id>`） */
+const CUSTOM_FIELD_PREFIX = 'custom:';
+/** 数字列：允许小数与负数（如 -1.5、0.25、12） */
+const NUMBER_PATTERN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+/**
+ * 自定义列单元格提交（需求变更 17 / D-86）：
+ * text 原样；date 必须 YYYY-MM-DD；number 必须是数字（允许小数与负数）；
+ * 非法值返回错误（红框，不写库）；空值 = 清除键；值无变化时不产历史。
+ */
+function commitCustomField(
+  cell: EditingCell,
+  columnId: string,
+  raw: string,
+  endEdit: () => void,
+): string | null {
+  const context = findTask(cell.taskId);
+  if (!context) return '任务不存在';
+  const column = context.project.customColumns?.find((item) => item.id === columnId);
+  if (!column) return '自定义列不存在';
+  const value = column.type === 'text' ? raw : raw.trim();
+  if (column.type === 'date' && value !== '' && !ISO_DATE_PATTERN.test(value)) {
+    return '日期格式应为 YYYY-MM-DD';
+  }
+  if (column.type === 'number' && value !== '' && !NUMBER_PATTERN.test(value)) {
+    return '请输入数字（可含小数与负号）';
+  }
+  const current = context.task.customFields?.[columnId] ?? '';
+  if (current === value) return finish(null, endEdit); // 空编辑/无改动不产历史
+  context.state.updateProject((draft) => {
+    const task = draft.tasks.find((t) => t.id === cell.taskId);
+    if (!task) return;
+    if (value === '') {
+      if (task.customFields) {
+        delete task.customFields[columnId];
+        if (Object.keys(task.customFields).length === 0) delete task.customFields;
+      }
+      return;
+    }
+    task.customFields = { ...(task.customFields ?? {}), [columnId]: value };
+  }, '编辑自定义列');
+  return finish(null, endEdit);
+}
+
 export function useWbsEditing(): WbsEditingApi {
   const endEdit = useUiStore((state) => state.endEdit);
 
   const commit = useCallback(
     (cell: EditingCell, raw: string): string | null => {
       const field: EditableField = cell.field;
+      if (field.startsWith(CUSTOM_FIELD_PREFIX)) {
+        return commitCustomField(cell, field.slice(CUSTOM_FIELD_PREFIX.length), raw, endEdit);
+      }
       if (field === 'predecessors') {
         return finish(commitPredecessors(cell, raw), endEdit);
       }

@@ -1,7 +1,8 @@
 /**
- * WBS 树表列定义（主文档 2.3.1；总浮时列见需求变更 16 / D-84）。
+ * WBS 树表列定义（主文档 2.3.1；总浮时列见需求变更 16 / D-84；自定义列见 D-86）。
  * 宽度与可编辑性以主文档为准；主文档 12 列合计 1280px，D-84 增总浮时 88px 后合计 1368px，对应最小视口宽度。
  */
+import type { CustomColumnType } from '@planmini/core';
 
 export type WbsColumnField =
   | 'wbs'
@@ -136,6 +137,42 @@ export function defaultColumnWidths(): Record<WbsColumnField, number> {
     WbsColumnField,
     number
   >;
+}
+
+/* ---------------------------------------------------------------------------
+ * 自定义列（需求变更 17 / D-86）
+ * 列定义存 Project.customColumns；列宽仍按字符串键存 uiStore/localStorage，
+ * 内置列用 field、自定义列用列 id。默认宽：文本 120、日期 104、数字 88。
+ * ------------------------------------------------------------------------- */
+
+export const CUSTOM_COLUMN_DEFAULT_WIDTHS: Record<CustomColumnType, number> = {
+  text: 120,
+  date: 104,
+  number: 88,
+};
+
+const CUSTOM_COLUMN_MIN_WIDTHS: Record<CustomColumnType, number> = {
+  text: TEXT_COLUMN_MIN_WIDTH,
+  date: DATE_COLUMN_MIN_WIDTH,
+  number: NARROW_COLUMN_MIN_WIDTH,
+};
+
+/** 是否内置列字段（决定列宽钳制与默认值来源） */
+export function isWbsColumnField(key: string): key is WbsColumnField {
+  return WBS_COLUMNS.some((col) => col.field === key);
+}
+
+/** 按列键取默认宽度：内置列查 WBS_COLUMNS，自定义列按类型（未知类型退化为窄列） */
+export function defaultWidthForKey(key: string, type?: CustomColumnType): number {
+  if (isWbsColumnField(key)) return defaultColumnWidth(key);
+  return type ? CUSTOM_COLUMN_DEFAULT_WIDTHS[type] : CUSTOM_COLUMN_DEFAULT_WIDTHS.number;
+}
+
+/** 按列键钳制宽度：内置列既有规则；自定义列按类型最小宽（文本 80 / 日期 64 / 数字 40），上限 600 */
+export function clampWidthForKey(key: string, width: number, type?: CustomColumnType): number {
+  if (isWbsColumnField(key)) return clampColumnWidth(key, width);
+  const min = type ? CUSTOM_COLUMN_MIN_WIDTHS[type] : NARROW_COLUMN_MIN_WIDTH;
+  return Math.min(Math.max(Math.round(width), min), WBS_COLUMN_MAX_WIDTH);
 }
 
 /**
